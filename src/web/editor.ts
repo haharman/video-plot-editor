@@ -127,6 +127,11 @@ export class Editor {
     this.select([]);
   }
 
+  /** Gives the draft the content of an earlier version, as one undoable edit. The number, the name and the versions in between stay. */
+  rewind(earlier: Plot): void {
+    this.import({ ...earlier, title: this.state.draft.title });
+  }
+
   undo = (): void => this.travel('undoStack', 'redoStack');
   redo = (): void => this.travel('redoStack', 'undoStack');
 

@@ -257,7 +257,7 @@ function Instructions({ owner, instructions, history, disabled }: InstructionsPr
   return (
     <>
       {instructions.map((item) => (
-        <div className="ask" key={item.id}>
+        <div className={disabled ? 'ask off' : 'ask'} key={item.id}>
           <textarea className="field" disabled={disabled} aria-label={words.instructionBar} value={item.text}
             onChange={(e) => change((list) => list.map((i) => (i.id === item.id ? { ...i, text: e.target.value } : i)), `i:${item.id}`)} />
           {!disabled && <button className="tool" aria-label={words.remove} title={words.remove} onClick={() => change((list) => list.filter((i) => i.id !== item.id))}><Icon name="close" size={12} /></button>}
@@ -265,8 +265,7 @@ function Instructions({ owner, instructions, history, disabled }: InstructionsPr
           {pending !== null && handed.get(item.id) === item.text && <small>{words.inProgress(pending)}</small>}
         </div>
       ))}
-      {!disabled && (
-        <textarea ref={input} className="field two" placeholder={owner ? words.write : undefined} aria-label={owner ? words.write : words.tabAll} value={text}
+      <textarea ref={input} className="field two" disabled={disabled} placeholder={owner ? words.write : undefined} aria-label={words.instructionBar} value={text}
           onChange={(e) => setText(e.target.value)} onBlur={add}
           onKeyDown={(e) => {
             // Enter also ends Japanese conversion; that one must not submit.
@@ -274,12 +273,11 @@ function Instructions({ owner, instructions, history, disabled }: InstructionsPr
             e.preventDefault();
             add();
           }} />
-      )}
       {history.length > 0 && <h3 className="handled">{words.done}</h3>}
       {[...history].reverse().map((entry) => (
         <div className="item past" key={`${entry.id}:${entry.version}`}>
           <Icon name={entry.kind === 'proposal' ? 'instruction' : 'check'} />
-          <div>{entry.text}<small>v{entry.version} {entry.kind === 'proposal' ? words.proposal : entry.response}</small></div>
+          <div>{entry.text}<small>V{entry.version} {entry.kind === 'proposal' ? words.proposal : entry.response}</small></div>
         </div>
       ))}
     </>

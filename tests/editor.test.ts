@@ -57,6 +57,18 @@ test('saves once after a burst of edits, and undoes the burst as one', async () 
   expect(byId(editor.state.draft.bars, 'a').text).toBe('xyz');
 });
 
+test('rewinding brings back an earlier content, and nothing else', async () => {
+  const { editor, elsewhere } = await started();
+  const renders = [1, 2].map((version) => ({ version, video: `v${version}.mp4`, note: '' }));
+  elsewhere((p) => ({ ...rename('a', 'now')(p), title: 'New name', version: 3, renders }));
+  await settle();
+  editor.rewind(plot({ ...rename('a', 'then')(editor.state.draft), title: 'Old name', version: 1, renders: renders.slice(0, 1) }));
+  const { draft } = editor.state;
+  expect([byId(draft.bars, 'a').text, draft.title, draft.version, draft.renders.length]).toEqual(['then', 'New name', 3, 2]);
+  editor.undo();
+  expect(byId(editor.state.draft.bars, 'a').text).toBe('now');
+});
+
 test('keeps unsaved edits when something arrives from elsewhere', async () => {
   const { editor, elsewhere, saved } = await started();
   editor.edit(rename('a', 'mine'));

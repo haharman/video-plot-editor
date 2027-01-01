@@ -144,7 +144,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
   return (
     <div className="app" style={style}>
       <Header settings={settings} onSettings={onSettings} onView={(version) => void view(version)}
-        onRestore={() => { if (viewing) void view(null).then(() => editor.import(viewing)); }} />
+        onRestore={() => { if (viewing) void view(null).then(() => editor.rewind(viewing)); }} />
       <Preview plot={plot} output={showsOutput && videoPlot ? { video: editor.backend.mediaUrl(render.video), plot: videoPlot } : null} />
       {wide ? (
         <Split name="top" label={words.splitRow} onReset={() => onSettings({ top: 0.58 })}

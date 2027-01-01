@@ -45,7 +45,7 @@ export function Report({ onShow }: { onShow: (bar: Bar | undefined) => void }) {
       {note && <p className="note">{note}</p>}
       {rows.length === 0 ? <p className="note">{words.noChanges}</p> : (
         <div className="report-rows">
-          <div className="report-scale"><span>{before && <><i className="key was" />v{before.version}</>}<i className="key now" />v{after.version}</span>
+          <div className="report-scale"><span>{before && <><i className="key was" />V{before.version}</>}<i className="key now" />V{after.version}</span>
             <div className="track">{marks.map((t) => <span key={t} style={{ left: at(t) }}>{t}</span>)}</div>
           </div>
           {rows.map((row) => (

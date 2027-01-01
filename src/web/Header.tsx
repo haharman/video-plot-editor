@@ -4,8 +4,7 @@ import { baseName, jsonName } from './filename.ts';
 import { AppIcon } from './icons.tsx';
 import { Menus } from './Menus.tsx';
 import type { Settings } from './settings.ts';
-
-const SHOWN_VERSIONS = 3;
+import { Versions } from './Versions.tsx';
 
 interface Props {
   settings: Settings;
@@ -17,8 +16,6 @@ interface Props {
 export function Header({ settings, onSettings, onView, onRestore }: Props) {
   const { editor, words } = useApp();
   const { draft, viewing, pending } = useEditorState();
-  const finished = draft.renders.map((render) => render.version).sort((a, b) => a - b);
-  const older = finished.slice(0, -SHOWN_VERSIONS);
 
   return (
     <header>
@@ -26,25 +23,13 @@ export function Header({ settings, onSettings, onView, onRestore }: Props) {
         <AppIcon />
         <Menus settings={settings} onSettings={onSettings} />
       </div>
-      <FileName />
-      <div className="side end">
-      <div className="seg versions">
-        {older.length > 0 && (
-          <select aria-label={words.older} className={viewing && older.includes(viewing.version) ? 'on' : ''}
-            value={viewing && older.includes(viewing.version) ? viewing.version : ''} onChange={(e) => onView(Number(e.target.value))}>
-            <option value="" disabled hidden>{words.older}</option>
-            {older.map((version) => <option key={version} value={version}>v{version}</option>)}
-          </select>
-        )}
-        {finished.slice(-SHOWN_VERSIONS).map((version) => (
-          <button key={version} className={viewing?.version === version ? 'on' : ''} aria-pressed={viewing?.version === version} onClick={() => onView(version)}>
-            v{version}
-          </button>
-        ))}
-        <button className={viewing ? '' : 'on'} aria-pressed={!viewing} onClick={() => onView(null)}>v{draft.version} {words.draft}</button>
+      <div className="document">
+        <FileName />
+        <Versions onView={onView} />
       </div>
+      <div className="side end">
       {viewing ? (
-        <button className="send" onClick={onRestore}>{words.restore}</button>
+        <button className="send" title={words.restoreHint(viewing.version, draft.version)} onClick={onRestore}>{words.restore}</button>
       ) : pending !== null ? (
         <div className="working"><span>{words.working(pending)}</span><button className="send quiet" onClick={() => void editor.recall()}>{words.recall}</button></div>
       ) : (
