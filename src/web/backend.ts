@@ -1,4 +1,4 @@
-import type { Plot } from '../core/schema.ts';
+import type { Plot, Quality } from '../core/schema.ts';
 
 export interface RemoteState {
   plot: Plot;
@@ -13,7 +13,7 @@ export class StaleSave extends Error {}
 export interface Backend {
   load(): Promise<RemoteState>;
   save(plot: Plot, revision: string): Promise<RemoteState>;
-  handOff(revision: string): Promise<RemoteState>;
+  handOff(revision: string, quality: Quality): Promise<RemoteState>;
   recall(): Promise<RemoteState>;
   version(version: number): Promise<Plot>;
   /** Calls back whenever the plot may have changed elsewhere. Returns the way to stop. */
@@ -35,7 +35,7 @@ async function call<T>(method: string, path: string, data?: unknown): Promise<T>
 export const localServer: Backend = {
   load: () => call('GET', '/api/state'),
   save: (plot, revision) => call('PUT', '/api/plot', { plot, revision }),
-  handOff: (revision) => call('POST', '/api/handoff', { revision }),
+  handOff: (revision, quality) => call('POST', '/api/handoff', { revision, quality }),
   recall: () => call('POST', '/api/recall', {}),
   version: (version) => call('GET', `/api/versions/${version}`),
   subscribe(onChange) {

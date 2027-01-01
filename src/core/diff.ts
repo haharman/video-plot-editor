@@ -1,4 +1,5 @@
-import { roundTime, type Bar, type Instruction, type Plot } from './schema.ts';
+import { frameFor } from './frame.ts';
+import { roundTime, type Bar, type Instruction, type Plot, type Quality } from './schema.ts';
 import { endOf } from './timeline.ts';
 
 const BAR_FIELDS = ['text', 'start', 'duration'] as const;
@@ -24,10 +25,19 @@ export interface OpenInstruction {
   bar?: Bar;
 }
 
+/** What size to render at. */
+export interface Target {
+  quality: Quality;
+  width: number;
+  height: number;
+}
+
 export interface PlotDiff {
   /** null for a first version: there is nothing to compare with. */
   base: number | null;
   target: number;
+  /** Only for versions handed over: until then it is not decided. `before` is the video compared with. */
+  render?: Target & { before?: Target };
   settings: FieldChange[];
   added: Bar[];
   removed: Bar[];
@@ -65,6 +75,14 @@ export function openInstructions(plot: Plot): OpenInstruction[] {
       ),
   ];
 }
+
+const targetOf = (plot: Plot): Target => ({ quality: plot.quality ?? 'final', ...frameFor(plot, plot.quality) });
+
+/** The difference of a version handed over, with the size asked for. */
+export const diffHanded = (base: Plot | null, target: Plot): PlotDiff => ({
+  ...diffPlots(base, target),
+  render: { ...targetOf(target), ...(base && { before: targetOf(base) }) },
+});
 
 /** Facts only. What has to be re-shot or re-cut is for the AI to decide. */
 export function diffPlots(base: Plot | null, target: Plot): PlotDiff {
@@ -129,6 +147,7 @@ export type Lang = 'en' | 'ja';
 const WORDS = {
   en: {
     first: 'first version: nothing to compare with, read the whole plot',
+    render: 'Render', draft: 'draft', final: 'final',
     changes: 'Changes', instructions: 'Instructions', none: 'none',
     video: 'video', subtitle: 'subtitle', audio: 'audio', instruction: 'instruction',
     added: 'added', removed: 'removed', global: 'whole video', blocked: 'blocked in',
@@ -139,6 +158,7 @@ const WORDS = {
   },
   ja: {
     first: '最初の版: 比較対象なし。プロット全体を読むこと',
+    render: '書き出し', draft: '下書き', final: '本番',
     changes: '変更', instructions: '指示', none: 'なし',
     video: '映像', subtitle: '字幕', audio: '音', instruction: '指示',
     added: '追加', removed: '削除', global: '全体', blocked: '対応不可',
@@ -175,9 +195,13 @@ export function formatDiff(diff: PlotDiff, lang: Lang = 'en'): string {
     return `- ${instruction.id} (${where}): ${instruction.text}${blocked}`;
   });
 
+  const size = (target: Target) => `${w[target.quality]} ${target.width}x${target.height}`;
+  const { render } = diff;
+  const resized = render?.before && size(render.before) !== size(render) ? ` (v${diff.base}: ${size(render.before)})` : '';
   const lines = diff.base === null
     ? [`v${diff.target} (${w.first})`]
     : [`v${diff.base} -> v${diff.target}`, '', w.changes, ...(changes.length ? changes : [`- ${w.none}`])];
+  if (render) lines.splice(1, 0, `${w.render}: ${size(render)}${resized}`);
   lines.push('', w.instructions, ...(instructions.length ? instructions : [`- ${w.none}`]), '');
   if (diff.base !== null) lines.push(w.unchanged(diff.unchanged));
   if (diff.locked.length) lines.push(`${w.locked}: ${diff.locked.join(', ')}`);

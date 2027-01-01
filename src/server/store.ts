@@ -4,9 +4,9 @@ import {
 } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
-import { diffPlots, type PlotDiff } from '../core/diff.ts';
+import { diffHanded, diffPlots, type PlotDiff } from '../core/diff.ts';
 import { checkReport, importPlot, mergeResult, ReportError, resultPlot } from '../core/merge.ts';
-import { PlotSchema, type Plot, type Report } from '../core/schema.ts';
+import { PlotSchema, type Plot, type Quality, type Report } from '../core/schema.ts';
 import { Git } from './git.ts';
 
 const FILE = 'plot.json';
@@ -102,7 +102,7 @@ export class Store {
   diff(version?: number): PlotDiff {
     const target = version === undefined ? this.readDraft().plot : this.readVersion(this.handed(version));
     const base = this.versions().finished.filter((v) => v < target.version).at(-1);
-    return diffPlots(base === undefined ? null : this.readFinished(base), target);
+    return (version === undefined ? diffPlots : diffHanded)(base === undefined ? null : this.readFinished(base), target);
   }
 
   /** The plot exactly as it was handed over. */
@@ -114,8 +114,8 @@ export class Store {
     return this.locked(() => {
       const current = this.readDraft();
       if (current.revision !== revision) throw new StaleError('The plot changed in the meantime.');
-      // The project owns these two; an editor tab may hold old values.
-      this.write({ ...plot, version: current.plot.version, renders: current.plot.renders });
+      // The project owns these; an editor tab may hold old values.
+      this.write({ ...plot, version: current.plot.version, renders: current.plot.renders, quality: current.plot.quality });
       return this.state();
     });
   }
@@ -129,13 +129,14 @@ export class Store {
     });
   }
 
-  handOff(revision?: string): State {
+  /** Fixes the draft as a version, to be rendered small (`draft`) or in full (`final`). */
+  handOff(quality: Quality = 'final', revision?: string): State {
     return this.locked(() => {
       const current = this.readDraft();
       if (revision !== undefined && current.revision !== revision) throw new StaleError('The plot changed in the meantime.');
       const pending = this.pending();
       if (pending !== null) throw new StoreError(`The AI is still working on v${pending}.`);
-      const { plot } = current;
+      const plot: Plot = { ...current.plot, quality };
       if (!plot.bars.length && !plot.instructions.length) throw new StoreError('The plot is empty.');
       this.commit(plot, `plot v${plot.version}: hand over to the AI`, handedTag(plot.version));
       this.write({ ...plot, version: plot.version + 1 });

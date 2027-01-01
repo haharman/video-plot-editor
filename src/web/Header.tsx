@@ -4,6 +4,8 @@ import { baseName, jsonName } from './filename.ts';
 import { AppIcon, Icon } from './icons.tsx';
 import { Menus } from './Menus.tsx';
 import type { Settings } from './settings.ts';
+import { Dropdown } from './Dropdown.tsx';
+import { frameFor } from '../core/frame.ts';
 import { Versions } from './Versions.tsx';
 
 interface Props {
@@ -12,6 +14,8 @@ interface Props {
   onView: (version: number | null) => void;
   onRestore: () => void;
 }
+
+const QUALITIES = ['draft', 'final'] as const;
 
 export function Header({ settings, onSettings, onView, onRestore }: Props) {
   const { editor, words } = useApp();
@@ -33,7 +37,17 @@ export function Header({ settings, onSettings, onView, onRestore }: Props) {
       ) : pending !== null ? (
         <div className="working"><span>{words.working(pending)}</span><button className="send quiet" onClick={() => void editor.recall()}>{words.recall}</button></div>
       ) : (
-        <button className="send" disabled={draft.bars.length + draft.instructions.length === 0} onClick={() => void editor.handOff()}><Icon name="robot" size={14} />{words.send}</button>
+        <Dropdown className="hand-over" button="send" label={words.send} disabled={draft.bars.length + draft.instructions.length === 0}
+          face={<><Icon name="robot" size={14} />{words.send}</>}>
+          {(close) => QUALITIES.map((quality) => {
+            const { width, height } = frameFor(draft, quality);
+            return (
+              <button key={quality} className="row" role="menuitem" onClick={() => { close(); void editor.handOff(quality); }}>
+                <span>{words.quality[quality]}</span><small>{width} × {height}</small>
+              </button>
+            );
+          })}
+        </Dropdown>
       )}
       </div>
     </header>

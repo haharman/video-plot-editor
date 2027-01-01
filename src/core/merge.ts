@@ -75,7 +75,7 @@ export function resultPlot(handed: Plot, report: Report): Plot {
     bars,
     renders: [
       ...handed.renders.filter((render) => render.version !== report.version),
-      { version: report.version, video: report.video, note: report.note },
+      { version: report.version, video: report.video, note: report.note, quality: handed.quality },
     ],
   };
 }
@@ -165,7 +165,7 @@ export function rebase(base: Plot, ours: Plot, theirs: Plot): Plot {
       ? { ...owner, instructions: owner.instructions.filter((item) => !answered.has(item.id)) }
       : owner;
   // Version and renders belong to the project, never to an unsaved edit.
-  return { ...open(pick(base, ours, theirs)), bars: bars.map(open), version: theirs.version, renders: theirs.renders };
+  return { ...open(pick(base, ours, theirs)), bars: bars.map(open), version: theirs.version, renders: theirs.renders, quality: theirs.quality };
 }
 
 /** Brings outside JSON in as the draft. The project keeps its own version number and videos. */
@@ -173,5 +173,6 @@ export const importPlot = (current: Plot, incoming: Plot): Plot => ({
   ...incoming,
   version: current.version,
   renders: current.renders,
+  quality: current.quality,
   bars: settleLanes(incoming.bars, incoming.bars.map((bar) => bar.id), POINT_SPAN),
 });

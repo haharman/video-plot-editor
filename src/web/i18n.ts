@@ -1,5 +1,6 @@
 const ja = {
   untitled: '無題.json', fileName: 'ファイル名', menus: { file: 'ファイル', edit: '編集', view: '表示', help: 'ヘルプ' }, selectAll: 'すべて選択', tidy: 'タイムラインを整理', chooseVersion: '版を選ぶ',
+  quality: { draft: '下書き', final: '本番' }, draftHint: '下書きとして渡すときの解像度。本番は上の幅と高さになります',
   send: 'AIに渡す', working: (v: number) => `AIがV${v}を作業中`, recall: '取り戻す', restore: '巻き戻す', restoreHint: (to: number, now: number) => `編集中のV${now}の内容を、V${to}のときの状態に戻します。途中の版は残ります`, readOnly: '過去の版は閲覧のみです',
   play: '再生', pause: '停止', speed: '再生速度', speedHint: '左右にドラッグして再生速度を変更（ダブルクリックで1×）', undo: '元に戻す', redo: 'やり直す',
   add: { video: '映像を追加', subtitle: '字幕を追加', audio: '音を追加', instruction: '指示を追加' },
@@ -31,6 +32,7 @@ export type Words = typeof ja;
 
 const en: Words = {
   untitled: 'untitled.json', fileName: 'File name', menus: { file: 'File', edit: 'Edit', view: 'View', help: 'Help' }, selectAll: 'Select all', tidy: 'Tidy the timeline', chooseVersion: 'Choose a version',
+  quality: { draft: 'Draft', final: 'Final' }, draftHint: 'Size of a draft handed to the AI. The final one uses the width and height above',
   send: 'Hand to AI', working: (v) => `AI is working on V${v}`, recall: 'Take back', restore: 'Rewind', restoreHint: (to, now) => `Gives V${now}, the one being edited, the content of V${to}. The versions in between stay`, readOnly: 'Past versions are read-only',
   play: 'Play', pause: 'Pause', speed: 'Speed', speedHint: 'Drag sideways to change the speed (double-click for 1×)', undo: 'Undo', redo: 'Redo',
   add: { video: 'Add video', subtitle: 'Add subtitle', audio: 'Add sound', instruction: 'Add instruction' },

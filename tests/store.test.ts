@@ -6,6 +6,7 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import { formatDiff, hasContentChanges } from '../src/core/diff.ts';
 import { ReportSchema } from '../src/core/schema.ts';
 import { createPlotServer } from '../src/server/server.ts';
 import { StaleError, Store } from '../src/server/store.ts';
@@ -34,6 +35,23 @@ const first = () =>
   });
 const report = (version: number, extra: object = {}) => ReportSchema.parse({ version, video: `renders/v${version}.mp4`, ...extra });
 const answered = { responses: [{ id: 'i1', status: 'done', response: 'Cut it' }] };
+
+test('a version is handed over as a draft or as the final one, and the AI is told the size', () => {
+  store.import(first());
+  const handed = store.handOff('draft');
+  expect(formatDiff(store.diff(1))).toContain('\nRender: draft 960x540\n');
+  // An editor tab with old values cannot change what was asked for.
+  store.save({ ...handed.plot, quality: 'final' }, handed.revision);
+  expect(store.state().plot.quality).toBe('draft');
+  expect(store.finish(report(1, answered)).plot.renders).toMatchObject([{ version: 1, quality: 'draft' }]);
+
+  store.handOff('final');
+  const diff = store.diff(2);
+  expect(formatDiff(diff)).toContain('\nRender: final 1920x1080 (v1: draft 960x540)\n');
+  expect(hasContentChanges(diff)).toBe(false);
+  store.recall();
+  expect(store.diff().render).toBeUndefined();
+});
 
 test('a full round: import, hand over, keep editing, deliver, diff', () => {
   expect(store.import(first()).plot.bars.map((bar) => bar.lane)).toEqual([0, 1]);

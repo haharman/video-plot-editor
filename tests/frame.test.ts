@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { diffPlots, formatDiff } from '../src/core/diff.ts';
-import { ratioOf, RATIOS, reshape, resizeFrame } from '../src/core/frame.ts';
+import { draftSizes, frameFor, ratioOf, RATIOS, reshape, resizeFrame } from '../src/core/frame.ts';
 import { PlotSchema } from '../src/core/schema.ts';
 import { plot } from './helpers.ts';
 
@@ -30,4 +30,15 @@ test('the AI is told about new requirements', () => {
   expect(text).toContain('maxLength none -> 30.0s');
   expect(PlotSchema.safeParse({ minLength: 30, maxLength: 20 }).success).toBe(false);
   expect(PlotSchema.safeParse({ minLength: 30 }).success).toBe(true);
+});
+
+test('a draft is a smaller frame of the same shape', () => {
+  const frame = { width: 1920, height: 1080, draftSize: 540 };
+  expect(frameFor(frame, 'draft')).toEqual({ width: 960, height: 540 });
+  expect(frameFor(frame, 'final')).toEqual({ width: 1920, height: 1080 });
+  expect(frameFor({ width: 1080, height: 1920, draftSize: 360 }, 'draft')).toEqual({ width: 360, height: 640 });
+  // Never larger than the finished video.
+  expect(frameFor({ width: 640, height: 360, draftSize: 540 }, 'draft')).toEqual({ width: 640, height: 360 });
+  expect(draftSizes(frame)).toEqual([720, 540, 360, 240]);
+  expect(draftSizes({ ...frame, draftSize: 480 })).toEqual([720, 540, 480, 360, 240]);
 });

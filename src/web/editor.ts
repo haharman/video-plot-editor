@@ -1,5 +1,5 @@
 import { importPlot, rebase } from '../core/merge.ts';
-import { newId, type Bar, type BarType, type Plot } from '../core/schema.ts';
+import { newId, type Bar, type BarType, type Plot, type Quality } from '../core/schema.ts';
 import { POINT_SPAN, settleLanes } from '../core/timeline.ts';
 import { StaleSave, type Backend, type RemoteState } from './backend.ts';
 
@@ -22,7 +22,7 @@ export interface EditorState {
 }
 
 const EMPTY: Plot = {
-  schemaVersion: 1, title: '', version: 1, fps: 30, width: 1920, height: 1080, minLength: 0, maxLength: 0,
+  schemaVersion: 1, title: '', version: 1, fps: 30, width: 1920, height: 1080, draftSize: 540, minLength: 0, maxLength: 0,
   bars: [], instructions: [], history: [], renders: [],
 };
 const SAVE_DELAY = 300;
@@ -161,7 +161,7 @@ export class Editor {
     }
   };
 
-  handOff = (): Promise<void> => this.act(() => this.backend.handOff(this.revision));
+  handOff = (quality: Quality): Promise<void> => this.act(() => this.backend.handOff(this.revision, quality));
   recall = (): Promise<void> => this.act(() => this.backend.recall());
 
   private async act(action: () => Promise<RemoteState>): Promise<void> {
@@ -176,7 +176,7 @@ export class Editor {
     this[to] = [...this[to], this.state.draft];
     this.lastEdit = { key: '', at: 0 };
     // Version and videos are the project's, whatever the snapshot says.
-    this.replace({ ...plot, version: this.state.draft.version, renders: this.state.draft.renders });
+    this.replace({ ...plot, version: this.state.draft.version, renders: this.state.draft.renders, quality: this.state.draft.quality });
   }
 
   private replace(draft: Plot): void {

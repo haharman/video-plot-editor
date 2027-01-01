@@ -12,7 +12,7 @@ Let an AI draft a video plot, adjust it yourself on a timeline, and have the AI 
 
 1. The AI writes a draft plot as JSON.
 2. You adjust timing, subtitles, sound and instructions on a timeline.
-3. You hand the version over. The AI reads only the diff and your instructions, then renders a video.
+3. You hand the version over, as a small, quick draft or as the final video. The AI reads only the diff and your instructions, then renders it.
 4. You compare the video with your plot, and go again.
 
 A version is a plot and the video made from it. You can keep editing while the AI works: your edits become the next version, and where both of you changed the same thing, yours wins.
@@ -42,6 +42,7 @@ Your project is a plain folder with `plot.json` and its own Git repository. Each
 
 ```
 v2 -> v3
+Render: draft 960x540
 
 Changes
 - all 2 bars from 6.0s on moved together: +2.0s

@@ -53,11 +53,15 @@ export const BarSchema = z.preprocess(foldName, z.strictObject({
   history: z.array(HistoryEntrySchema).default([]),
 }));
 
+/** `draft`: small and quick, to check timing and words. `final`: the real thing. */
+export const QualitySchema = z.enum(['draft', 'final']);
+
 export const RenderSchema = z.strictObject({
   version: z.int().positive(),
   /** Path relative to the project folder. */
   video: z.string().min(1),
   note: z.string().default(''),
+  quality: QualitySchema.optional(),
 });
 
 export const PlotSchema = z
@@ -69,6 +73,10 @@ export const PlotSchema = z
     fps: z.number().positive().default(30),
     width: z.int().positive().default(1920),
     height: z.int().positive().default(1080),
+    /** Shorter side of a draft in pixels. Its shape is that of the finished video. */
+    draftSize: z.int().positive().default(540),
+    /** How a version is to be rendered. Set when it is handed over. */
+    quality: QualitySchema.optional(),
     /** How long the finished video may be, in seconds. 0 means no limit. */
     minLength: time.default(0),
     maxLength: time.default(0),
@@ -121,6 +129,7 @@ export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
 export type Fade = z.infer<typeof FadeSchema>;
 export type Bar = z.infer<typeof BarSchema>;
 export type BarType = Bar['type'];
+export type Quality = z.infer<typeof QualitySchema>;
 export type Render = z.infer<typeof RenderSchema>;
 export type Plot = z.infer<typeof PlotSchema>;
 export type Report = z.infer<typeof ReportSchema>;

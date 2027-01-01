@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { roundTime, newId, type Bar, type HistoryEntry, type Instruction, type Plot } from '../core/schema.ts';
-import { RATIOS, ratioOf, reshape, resizeFrame } from '../core/frame.ts';
+import { draftSizes, frameFor, RATIOS, ratioOf, reshape, resizeFrame } from '../core/frame.ts';
 import { endOf, fitFades, resizeBar, settleLanes, POINT_SPAN } from '../core/timeline.ts';
 import { useApp, useEditorState } from './context.ts';
 import { HOLD_MS } from './Timeline.tsx';
@@ -14,12 +14,14 @@ export function Inspector({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void 
   const plot = viewing ?? draft;
   const selected = plot.bars.filter((bar) => selection.includes(bar.id));
   const bar = selected.length === 1 ? selected[0] : undefined;
+  /** Set when everything selected is of one kind. */
+  const kind = selected.every((item) => item.type === selected[0]?.type) ? selected[0]?.type : undefined;
   const locked = selected.length > 0 && selected.every((item) => item.locked);
 
   return (
     <section className="input">
       <div className="tabs">
-        <button className={tab === 'bar' ? 'on' : ''} aria-pressed={tab === 'bar'} onClick={() => onTab('bar')}>{words.tabBar}</button>
+        <button className={tab === 'bar' ? 'on' : ''} aria-pressed={tab === 'bar'} onClick={() => onTab('bar')}>{kind ? <span className={`of-kind ${kind}`}><Icon name={kind} size={13} />{words.tabBar}</span> : words.tabBar}</button>
         <button className={tab === 'all' ? 'on' : ''} aria-pressed={tab === 'all'} onClick={() => onTab('all')}>{words.tabAll}</button>
         <LockButton locked={locked} disabled={selected.length === 0 || viewing !== null} onChange={(next) => editor.setLocked(selection, next)} />
       </div>
@@ -77,6 +79,16 @@ function Requirements({ plot, disabled }: { plot: Plot; disabled: boolean }) {
           onChange={(v) => set({ minLength: v, maxLength: plot.maxLength && Math.max(plot.maxLength, v) }, 'length')} />
         <NumberField label={words.fields.maxLength!} value={plot.maxLength} digits={2} step={1} none={words.noLimit} disabled={disabled}
           onChange={(v) => set({ maxLength: v, minLength: v ? Math.min(plot.minLength, v) : plot.minLength }, 'length')} />
+      </div>
+      <div className="nums">
+        <label className="number" title={words.draftHint}><span className="label-text">{words.quality.draft}</span>
+          <select className="field" disabled={disabled} value={plot.draftSize} onChange={(e) => set({ draftSize: Number(e.target.value) }, 'draftSize')}>
+            {draftSizes(plot).map((draftSize) => {
+              const { width, height } = frameFor({ ...plot, draftSize }, 'draft');
+              return <option key={draftSize} value={draftSize}>{width} × {height}</option>;
+            })}
+          </select>
+        </label>
       </div>
     </>
   );

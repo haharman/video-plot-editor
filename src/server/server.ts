@@ -2,7 +2,7 @@ import { createReadStream, existsSync, readFileSync, statSync, watch } from 'nod
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { z } from 'zod';
-import { PlotSchema, ReportSchema } from '../core/schema.ts';
+import { PlotSchema, QualitySchema, ReportSchema } from '../core/schema.ts';
 import { StaleError, StoreError, type Store } from './store.ts';
 
 const TYPES: Record<string, string> = {
@@ -15,7 +15,7 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 const MAX_BODY = 16 * 1024 * 1024;
 
 const SaveBody = z.strictObject({ plot: PlotSchema, revision: z.string() });
-const HandOffBody = z.strictObject({ revision: z.string() });
+const HandOffBody = z.strictObject({ revision: z.string(), quality: QualitySchema });
 
 class HttpError extends Error {
   readonly status: number;
@@ -115,7 +115,10 @@ export function createPlotServer(store: Store, webRoot: string): Server {
       const { plot, revision } = await body(req, SaveBody);
       return json(res, 200, store.save(plot, revision));
     }
-    if (route === 'POST /api/handoff') return json(res, 200, store.handOff((await body(req, HandOffBody)).revision));
+    if (route === 'POST /api/handoff') {
+      const { quality, revision } = await body(req, HandOffBody);
+      return json(res, 200, store.handOff(quality, revision));
+    }
     if (route === 'POST /api/recall') {
       await body(req, z.strictObject({}));
       return json(res, 200, store.recall());
