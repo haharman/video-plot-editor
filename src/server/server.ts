@@ -119,7 +119,7 @@ export function createPlotServer(store: Store, webRoot: string, command = 'plot'
     checkCaller(req);
     const path = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
     const route = `${req.method} ${path}`;
-    const version = /^GET \/api\/versions\/(\d+)$/.exec(route);
+    const version = /^GET \/api\/versions\/(\d+)(\/handed)?$/.exec(route);
 
     if (route === 'GET /api/state') return json(res, 200, store.state());
     if (route === 'PUT /api/plot') {
@@ -135,7 +135,7 @@ export function createPlotServer(store: Store, webRoot: string, command = 'plot'
       return json(res, 200, store.recall());
     }
     if (route === 'POST /api/finish') return json(res, 200, store.finish(await body(req, ReportSchema)));
-    if (version) return json(res, 200, store.version(Number(version[1])));
+    if (version) return json(res, 200, version[2] ? store.handedPlot(Number(version[1])) : store.version(Number(version[1])));
     if (route === 'GET /api/events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).write(`: connected\n\n${aiEvent()}`);
       listeners.add(res);

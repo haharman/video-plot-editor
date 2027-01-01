@@ -21,6 +21,7 @@ function fake() {
     handOff: async () => remote,
     recall: async () => remote,
     version: async () => remote.plot,
+    handed: async () => remote.plot,
     subscribe: (callback) => ((notify = callback), () => {}),
     mediaUrl: (path) => path,
   };

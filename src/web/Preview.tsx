@@ -40,6 +40,9 @@ function Clip({ video, range }: { video: string; range: Range | null }) {
     return () => { if (!player.playing) player.play(); };
   }, [on, player]);
 
+  // From one part to the next, the old picture stays until the new one is there.
+  useEffect(() => { if (!on || playing) setReady(false); }, [on, playing]);
+
   const from = range?.from, to = range?.to;
   useEffect(() => {
     const clip = element.current;
@@ -68,11 +71,10 @@ function Clip({ video, range }: { video: string; range: Range | null }) {
       cancelAnimationFrame(frame);
       clip.removeEventListener('seeked', show);
       clip.pause();
-      setReady(false);
     };
   }, [from, to, playing, player]);
 
-  return <video ref={element} className={ready ? 'clip on' : 'clip'} src={video} preload="auto" playsInline />;
+  return <video ref={element} className={ready && on ? 'clip on' : 'clip'} src={video} preload="auto" playsInline />;
 }
 
 function Cards({ plot }: { plot: Plot }) {

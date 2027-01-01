@@ -115,11 +115,19 @@ button.ai-state:hover, .ai-state.on { background: var(--raise); color: var(--tex
 .menu-name:hover, .menu-name.on { background: var(--hover); }
 .popover { position: absolute; top: 31px; left: 0; z-index: 20; width: max-content; min-width: 190px; max-width: 320px; max-height: calc(100vh - 44px); overflow: auto; background: var(--panel); border: 1px solid var(--raise); padding: 4px; box-shadow: 0 10px 30px rgb(0 0 0 / .45); white-space: normal; }
 .popover .row { display: flex; justify-content: space-between; gap: 24px; width: 100%; text-align: left; padding: 4px 6px; border-radius: 3px; }
-.popover .row:hover:enabled, .popover .row:focus-visible { background: var(--raise); outline: none; }
+.popover :is(button, a).row:hover:not(:disabled), .popover .row:focus-visible { background: var(--raise); outline: none; }
+a.row { color: inherit; text-decoration: none; }
 kbd { font: inherit; color: var(--muted); }
+/* The second level of a menu. Flyout.tsx finds the place for it. */
+.popover.flyout { position: fixed; z-index: 21; animation: fly .1s ease-out; }
+@keyframes fly { from { opacity: 0; transform: translateX(-4px); } }
+.branch > .row { align-items: center; }
+.branch > .row .ic { color: var(--muted); }
+.branch > .row[aria-expanded=true] { background: var(--raise); }
 .theme { display: flex; align-items: center; }
 .popover .theme .row { flex: 1; justify-content: flex-start; align-items: center; gap: 8px; }
 .theme i { width: 22px; height: 14px; flex: none; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--edge); background: linear-gradient(90deg, oklch(from #191919 calc(l + var(--lift)) var(--chroma) var(--hue)) 50%, oklch(from #454545 calc(l + var(--lift)) var(--chroma) var(--hue)) 0); }
+.theme i[data-theme=glass] { background: linear-gradient(120deg, var(--video), var(--subtitle) 55%, var(--instruction)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .5), inset 0 0 0 1px rgb(255 255 255 / .25); }
 .theme .tick { margin-left: auto; }
 .theme .hue { width: 16px; height: 16px; margin: 0 6px; border-radius: 50%; background: oklch(.68 .13 var(--your-hue)); }
 .theme .hue:hover, .theme .hue[aria-expanded=true] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px var(--text); }
@@ -157,6 +165,21 @@ video { width: 100%; height: 100%; display: block; background: #000; }
 .pane { flex: 1; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
 .pane.left:has(~ .pane) { flex: 0 0 var(--first); }
 .pane ~ .pane { border-left: 1px solid var(--line); }
+/* Liquid Glass: drawn on one canvas behind everything (liquid.ts). The panes are sheets of it, the header and the timeline
+   frosted panes. Fields, buttons and bars stay as they are in Mono Dark. */
+.app:has(> .glass) { isolation: isolate; --line: rgb(255 255 255 / .1); --grid: rgb(255 255 255 / .055); --grid-strong: rgb(255 255 255 / .15); }
+.glass { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.glass ~ :is(header, .deck, .tl) { background: none; }
+/* Bars pass under the seconds and can be seen through them. */
+.glass ~ .tl .ruler { background: rgb(28 28 28 / .5); backdrop-filter: blur(10px) saturate(1.5); }
+.app > .glass ~ .input { gap: 8px; padding: 8px; border: 0; background: none; }
+.glass ~ .input .pane { position: relative; border: 0; border-radius: 18px; overflow: hidden; }
+.glass ~ .input .pane.left:has(~ .pane) { flex-basis: calc(var(--first) - 12px); }
+.glass ~ .input .pane .tabs { padding: 2px 8px 0 14px; }
+.glass ~ .input .pane .body { padding-inline: 14px; }
+.glass ~ .input .pane .lock { padding: 6px 14px 11px; }
+.glass ~ .input .drop { inset: 8px auto 8px 8px; width: calc(50% - 12px); border-radius: 18px; }
+.glass ~ .input .drop.right { left: calc(50% + 4px); }
 /* While a panel is dragged by its name: where it would go, and the name at the pointer. */
 .dragging, .dragging .tabs button { cursor: grabbing; }
 .drop { position: absolute; z-index: 9; top: 0; bottom: 0; width: 50%; background: rgb(255 255 255 / .07); box-shadow: inset 0 0 0 1px var(--accent); pointer-events: none; }
@@ -305,11 +328,12 @@ h3 { font-size: 12px; font-weight: 600; padding-top: 4px; }
 .line.thick { width: 2px; margin-left: -.5px; background: var(--grid-strong); }
 .bar {
   position: absolute; z-index: 1; overflow: hidden; white-space: nowrap; text-align: left; padding: 0 6px; touch-action: none;
-  border-radius: 4px; background: var(--fill); color: var(--on-fill); cursor: grab;
+  border-radius: 4px; background: none; color: var(--on-fill); cursor: grab;
 }
 .bar.locked { cursor: default; }
-.bar.changed::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, transparent 0 9px, rgb(255 255 255 / .24) 9px 13px); }
-.bar.changed.locked::before { opacity: .5; }
+.shape { position: absolute; inset: 0; background: var(--fill); pointer-events: none; }
+.bar.changed .shape::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, transparent 0 9px, rgb(255 255 255 / .24) 9px 13px); }
+.bar.changed.locked .shape::before { opacity: .5; }
 .bar.selected { outline: 2px solid #fff; outline-offset: -1px; z-index: 2; }
 /* Fills up while a lock is held; the delay keeps a plain click from flashing. */
 .lock .holding::after, .bar.holding::after, .pin-head.holding::after, .pin.holding .pin-label::after { content: ""; position: absolute; inset: 0; background: rgb(255 255 255 / .35); transform-origin: left; animation: hold .4s .1s linear both; }
@@ -324,9 +348,6 @@ h3 { font-size: 12px; font-weight: 600; padding-top: 4px; }
 .words { flex: 1; text-wrap: balance; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; line-height: 13px; white-space: pre-line; overflow-wrap: anywhere; }
 .words small { font-size: inherit; opacity: .72; }
 .bare { justify-content: center; }
-.fin, .fout { position: absolute; top: 0; bottom: 0; pointer-events: none; }
-.fin { left: 0; background: linear-gradient(to bottom right, var(--well) 50%, transparent 50.5%); }
-.fout { right: 0; background: linear-gradient(to bottom left, var(--well) 50%, transparent 50.5%); }
 .grip { position: absolute; top: 0; bottom: 0; width: 9px; cursor: ew-resize; }
 .grip.start { left: 0; }
 .grip.end { right: 0; }
@@ -368,8 +389,8 @@ button.note-row { cursor: pointer; }
 .note-row > div { min-width: 0; overflow-wrap: anywhere; }
 .note-row .ic { margin-top: 2px; color: var(--tint, var(--accent)); }
 .note-row small { display: block; font-size: 11px; color: var(--muted); }
-.note-row.of-kind { align-items: flex-start; color: inherit; }
 .note-row.blocked .ic, .note-row.blocked small:first-of-type { color: #ffb4a6; }
+.note-row .of-name { color: var(--tint, var(--text)); }
 /* Of a version that has just arrived, each row follows the one above. */
 .arrived > * { animation: follow .3s backwards cubic-bezier(.2, 1.2, .4, 1); animation-delay: calc(min(sibling-index(), 12) * .035s); }
 @keyframes follow { from { transform: translateY(10px); opacity: 0; } }

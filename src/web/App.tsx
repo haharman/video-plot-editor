@@ -8,6 +8,7 @@ import { AppContext, useApp, useEditorState } from './context.ts';
 import { Deck } from './Deck.tsx';
 import type { Editor } from './editor.ts';
 import { jsonName } from './filename.ts';
+import { Glass } from './Glass.tsx';
 import { Header } from './Header.tsx';
 import { WORDS } from './i18n.ts';
 import { Inspector } from './Inspector.tsx';
@@ -75,6 +76,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
   const diff = useMemo(() => (viewing ? null : diffPlots(base, draft)), [viewing, base, draft]);
   const total = totalDuration(plot.bars);
   useEffect(() => player.setDuration(total), [player, total]);
+  useEffect(() => void (player.loop = settings.loop), [player, settings.loop]);
   useEffect(() => void (document.title = draft.title ? `${jsonName(draft.title)} - video-plot-editor` : 'video-plot-editor'), [draft.title]);
 
   async function view(version: number | null) {
@@ -180,6 +182,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
 
   return (
     <div className={`app ${beside ? 'beside' : 'stacked'}`} style={style}>
+      {settings.theme === 'glass' && <Glass />}
       <Header settings={settings} onSettings={onSettings} onOpen={open} onView={(version) => void view(version)}
         onRestore={() => { if (viewing) void view(null).then(() => editor.rewind(viewing)); }} />
       <Preview plot={plot} onClick={() => open('all')} output={showsOutput && videoPlot ? { video: editor.backend.mediaUrl(render.video), plot: videoPlot } : null}

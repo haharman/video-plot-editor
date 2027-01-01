@@ -1,16 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
+import { homepage, version } from '../../package.json';
 import { PlotSchema } from '../core/schema.ts';
 import { POINT_SPAN, tidyLanes } from '../core/timeline.ts';
 import { useApp, useEditorState } from './context.ts';
 import { baseName, downloadName } from './filename.ts';
+import { Flyout } from './Flyout.tsx';
 import { HueRing } from './HueRing.tsx';
 import { Icon } from './icons.tsx';
 import type { Tab } from './panels.ts';
+import { TYPES } from './Timeline.tsx';
 import { BAR_COLORS, THEMES, type Colors, type Settings, type Theme } from './settings.ts';
 
 type Name = 'file' | 'edit' | 'view' | 'help';
 /** In order, with the key that opens each one together with Alt. */
 const MENUS: [Name, string][] = [['file', 'F'], ['edit', 'E'], ['view', 'V'], ['help', 'H']];
+
+/** The entries with a second level. */
+type Branch = 'theme' | 'colors' | 'keys';
+/** So that the pointer can cut across other entries on its way to the second level. */
+const CROSSING_MS = 150;
+/** What the arrow keys reach first in the second level. */
+const INSIDE = '.flyout :is(button, a, input)';
 
 interface Props {
   settings: Settings;
@@ -25,6 +35,14 @@ export function Menus({ settings, onSettings, onOpen }: Props) {
   const [open, setOpen] = useState<Name | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [ring, setRing] = useState(false);
+  const [branch, setBranch] = useState<Branch | null>(null);
+  const crossing = useRef(0);
+  /** Set when the arrow keys opened the second level: they also go on in there. */
+  const entering = useRef(false);
+  const show = (next: Branch | null) => {
+    clearTimeout(crossing.current);
+    setBranch(next);
+  };
   const root = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
 
@@ -44,17 +62,39 @@ export function Menus({ settings, onSettings, onOpen }: Props) {
       if (!open) return;
       // The colour wheel has its own use for the arrow keys.
       if (e.key.startsWith('Arrow') && e.target instanceof Element && e.target.closest('[role=slider]')) return;
+      const focused = document.activeElement;
       if (e.key === 'Escape') {
         take();
         setOpen(null);
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         take();
+        const row = focused?.closest('.colors');
+        const swatches = [...(row?.querySelectorAll<HTMLElement>('button, input') ?? [])];
+        const next = swatches[swatches.indexOf(focused as HTMLElement) + (e.key === 'ArrowLeft' ? -1 : 1)];
+        if (next) return next.focus();
+        const parent = focused?.closest<HTMLElement>('[data-branch]');
+        if (e.key === 'ArrowLeft' && branch) {
+          parent?.querySelector<HTMLElement>('.row')?.focus();
+          return show(null);
+        }
+        if (e.key === 'ArrowRight') {
+          if (focused?.closest('.flyout')) return;
+          if (parent && branch !== parent.dataset.branch) {
+            entering.current = true;
+            return show(parent.dataset.branch as Branch);
+          }
+          const first = root.current?.querySelector<HTMLElement>(INSIDE);
+          if (first) return first.focus();
+        }
         const at = MENUS.findIndex(([name]) => name === open) + (e.key === 'ArrowLeft' ? -1 : 1);
         setOpen(MENUS[(at + MENUS.length) % MENUS.length]![0]);
       } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         take();
-        const rows = [...(root.current?.querySelectorAll<HTMLButtonElement>('.popover .row:enabled') ?? [])];
-        const at = rows.indexOf(document.activeElement as HTMLButtonElement);
+        const level = focused?.closest('.popover') ?? root.current?.querySelector('.popover');
+        // In the colours, up and down stay in the same column.
+        const column = level?.matches('.flyout') ? [...(focused?.closest('.colors')?.children ?? [])].indexOf(focused!) : -1;
+        const rows = [...(level?.querySelectorAll<HTMLElement>(column >= 0 ? `.colors > :nth-child(${column + 1})` : ':is(button, a).row:not(:disabled)') ?? [])].filter((row) => row.closest('.popover') === level);
+        const at = rows.indexOf(focused as HTMLElement);
         rows[e.key === 'ArrowDown' ? (at + 1) % rows.length : (at <= 0 ? rows.length : at) - 1]?.focus();
       } else if (e.key === 'Backspace' || e.key === 'Delete') {
         // Not while a menu is open: the bars are out of mind.
@@ -70,11 +110,17 @@ export function Menus({ settings, onSettings, onOpen }: Props) {
       removeEventListener('keydown', onKey, true);
       removeEventListener('pointerdown', onPointer);
     };
-  }, [open]);
+  }, [open, branch]);
   useEffect(() => {
     if (open !== 'file') setProblem(null);
-    if (open !== 'view') setRing(false);
+    show(null);
+    return () => clearTimeout(crossing.current);
   }, [open]);
+  useEffect(() => {
+    if (branch !== 'theme') setRing(false);
+    if (entering.current) root.current?.querySelector<HTMLElement>(INSIDE)?.focus();
+    entering.current = false;
+  }, [branch]);
 
   async function read(chosen: File | undefined) {
     if (!chosen) return;
@@ -107,13 +153,29 @@ export function Menus({ settings, onSettings, onOpen }: Props) {
     <button className="row" role="menuitem" disabled={off} onClick={() => { setOpen(null); run(); }}><span>{label}</span>{keys && <kbd>{keys}</kbd>}</button>
   );
 
+  const check = (label: string, on: boolean, change: Partial<Settings>) => (
+    <button className="row" role="menuitemcheckbox" aria-checked={on} onClick={() => onSettings(change)}>
+      <span>{label}</span><span className="tick">{on && <Icon name="check" size={12} />}</span>
+    </button>
+  );
+  const link = (label: string, href: string) => <a className="row" role="menuitem" href={href} target="_blank" rel="noreferrer" onClick={() => setOpen(null)}>{label}</a>;
+  const more = (name: Branch, label: string, body: () => React.ReactNode) => (
+    <div className="branch" data-branch={name}>
+      <button className="row" role="menuitem" aria-haspopup="true" aria-expanded={branch === name} onClick={() => show(name)}><span>{label}</span><Icon name="right" size={11} /></button>
+      {branch === name && <Flyout label={label}>{body()}</Flyout>}
+    </div>
+  );
+  const onOver = (e: React.PointerEvent) => {
+    const next = ((e.target as Element).closest<HTMLElement>('[data-branch]')?.dataset.branch ?? null) as Branch | null;
+    clearTimeout(crossing.current);
+    if (next !== branch) crossing.current = window.setTimeout(() => setBranch(next), CROSSING_MS);
+  };
+
   const content: Record<Name, () => React.ReactNode> = {
     file: () => (
       <>
         {item(words.save, editor.save, { off: viewing !== null, keys: 'Ctrl+S' })}
-        <button className="row" role="menuitemcheckbox" aria-checked={settings.autosave} onClick={() => onSettings({ autosave: !settings.autosave })}>
-          <span>{words.autosave}</span><span className="tick">{settings.autosave && <Icon name="check" size={12} />}</span>
-        </button>
+        {check(words.autosave, settings.autosave, { autosave: !settings.autosave })}
         <hr />
         <button className="row" role="menuitem" disabled={viewing !== null} onClick={() => file.current?.click()}><span>{words.importJson}</span></button>
         {problem !== null && <p className="problem">{words.badFile}<br />{problem}</p>}
@@ -132,9 +194,9 @@ export function Menus({ settings, onSettings, onOpen }: Props) {
     view: () => (
       <>
         {item(words.notes, () => onOpen('notes'), { off: !base })}
+        {check(words.loop, settings.loop, { loop: !settings.loop })}
         <hr />
-        <h3>{words.theme}</h3>
-        {(Object.keys(THEMES) as Theme[]).map((theme) => (
+        {more('theme', words.theme, () => <>{(Object.keys(THEMES) as Theme[]).map((theme) => (
           <div key={theme} className="theme">
             <button className="row" role="menuitemradio" aria-checked={settings.theme === theme} onClick={() => onSettings({ theme })}>
               <i data-theme={theme} /><span>{THEMES[theme]}</span><span className="tick">{settings.theme === theme && <Icon name="check" size={12} />}</span>
@@ -142,17 +204,17 @@ export function Menus({ settings, onSettings, onOpen }: Props) {
             {theme === 'yours' && <button className="hue" aria-label={words.hue} title={words.hue} aria-expanded={ring} onClick={() => { setRing(!ring); onSettings({ theme }); }} />}
           </div>
         ))}
-        {ring && <HueRing label={words.hue} hue={settings.hue} onHue={(hue) => onSettings({ hue, theme: 'yours' })} />}
-        <hr />
-        {(Object.keys(words.colors) as (keyof Colors)[]).map((key) => (
-          <div key={key} className="colors" role="group" aria-label={words.colors[key]}>
-            <span>{words.colors[key]}</span>
+        {ring && <HueRing label={words.hue} hue={settings.hue} onHue={(hue) => onSettings({ hue, theme: 'yours' })} />}</>)}
+        {more('colors', words.barColors, () => TYPES.map((key) => (
+          <div key={key} className="colors" role="group" aria-label={words.type[key]}>
+            <span>{words.type[key]}</span>
             {BAR_COLORS.map((color) => (
               <button key={color} className="swatch" style={{ background: color }} aria-label={color} aria-pressed={settings.colors[key] === color} onClick={() => paint(key, color)} />
             ))}
             <input type="color" aria-label={words.otherColor} title={words.otherColor} value={settings.colors[key]} onChange={(e) => paint(key, e.target.value)} />
           </div>
-        ))}
+        )))}
+        <hr />
         <div className="colors"><span>{words.language}</span>
           <div className="seg">{(['ja', 'en'] as const).map((lang) => (
             <button key={lang} className={settings.lang === lang ? 'on' : ''} onClick={() => onSettings({ lang })}>{lang === 'ja' ? '日本語' : 'English'}</button>
@@ -162,8 +224,13 @@ export function Menus({ settings, onSettings, onOpen }: Props) {
     ),
     help: () => (
       <>
-        <h3>{words.shortcuts}</h3>
-        <dl>{words.keys.map(([key, what]) => <div key={key}><dt>{key}</dt><dd>{what}</dd></div>)}</dl>
+        {more('keys', words.shortcuts, () => <dl>{words.keys.map(([key, what]) => <div key={key}><dt>{key}</dt><dd>{what}</dd></div>)}</dl>)}
+        {link(words.howTo, `${homepage}/blob/main/${settings.lang === 'ja' ? 'README.ja.md' : 'README.md'}`)}
+        <hr />
+        {link(words.reportProblem, `${homepage}/issues/new`)}
+        {link(words.repository, homepage)}
+        <hr />
+        <div className="row"><span>{words.appVersion}</span><kbd>{version}</kbd></div>
       </>
     ),
   };
@@ -176,7 +243,7 @@ export function Menus({ settings, onSettings, onOpen }: Props) {
             onClick={() => setOpen(open === name ? null : name)} onPointerEnter={() => { if (open) setOpen(name); }}>
             {words.menus[name]}<span className="letter">({letter})</span>
           </button>
-          {open === name && <div className="popover" role="menu" aria-label={words.menus[name]}>{content[name]()}</div>}
+          {open === name && <div className="popover" role="menu" aria-label={words.menus[name]} onPointerOver={onOver}>{content[name]()}</div>}
         </div>
       ))}
       <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} />

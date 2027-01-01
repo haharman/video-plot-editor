@@ -10,7 +10,7 @@ export type Colors = Record<BarType, string>;
 const ACCENT = '#bebebe';
 
 /** All of them dark: the same greys, brighter, darker, or with a tint of the hue chosen. See the top of styles.css. */
-export const THEMES = { mono: 'Mono Dark', ink: 'Ink Black', yours: 'Your Colour' };
+export const THEMES = { mono: 'Mono Dark', ink: 'Ink Black', yours: 'Your Colour', glass: 'Liquid Glass' };
 export type Theme = keyof typeof THEMES;
 
 export interface Settings extends Chosen {
@@ -20,6 +20,8 @@ export interface Settings extends Chosen {
   lang: 'ja' | 'en';
   colors: Colors;
   autosave: boolean;
+  /** Whether playback starts over at the end. */
+  loop: boolean;
   /** Where each panel goes while there is room for two, and the left one's share of the width. */
   sides: Sides;
   panels: number | null;
@@ -34,6 +36,7 @@ const defaults = (): Settings => ({
   hue: 268,
   colors: DEFAULT_COLORS,
   autosave: true,
+  loop: false,
   sides: DEFAULT_SIDES,
   panels: null,
   top: null,

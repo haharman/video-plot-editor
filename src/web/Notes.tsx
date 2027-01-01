@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { FieldChange } from '../core/diff.ts';
 import { rangeOf, releaseNotes, type Note, type Range } from '../core/notes.ts';
 import type { BarType, Plot, Question } from '../core/schema.ts';
@@ -25,18 +25,21 @@ export function useNoted(): Plot | null {
   return draft.renders.some((render) => render.version === viewing.version) ? viewing : null;
 }
 
-/** What is new in a version: answers to the instructions, other changes, and what the AI wants to know. */
+/** How long the pointer may be between two entries before the loop ends. */
+const GRACE_MS = 120;
+
+/** What the AI made of a version: answers to the instructions, what it changed unasked, and what it wants to know. */
 export function Notes({ arrived, onSeen, onPoint, onOpen }: Props) {
   const { editor, words } = useApp();
   const { draft, viewing } = useEditorState();
   const after = useNoted();
-  /** The version before, once it is loaded. */
-  const [earlier, setEarlier] = useState<{ of: number; plot: Plot | null } | null>(null);
+  /** The version as the AI got it, once it is loaded. */
+  const [handed, setHanded] = useState<{ of: number; plot: Plot | null } | null>(null);
   const version = after?.version;
   useEffect(() => {
     if (version === undefined) return;
     let alive = true;
-    void editor.before(version).then((plot) => { if (alive) setEarlier({ of: version, plot }); });
+    void editor.handed(version).then((plot) => { if (alive) setHanded({ of: version, plot }); });
     return () => { alive = false; };
   }, [editor, version]);
 
@@ -47,13 +50,25 @@ export function Notes({ arrived, onSeen, onPoint, onOpen }: Props) {
     return () => clearTimeout(timer);
     // `onSeen` is another function on every render, which must not start the wait again.
   }, [isNew]);
+  const leaving = useRef(0);
+  const point = (range: Range) => {
+    clearTimeout(leaving.current);
+    onPoint(range);
+  };
+  const leave = () => {
+    clearTimeout(leaving.current);
+    leaving.current = window.setTimeout(() => onPoint(null), GRACE_MS);
+  };
   // A panel that closes under the pointer never sees it leave.
-  useEffect(() => () => onPoint(null), []);
+  useEffect(() => () => {
+    clearTimeout(leaving.current);
+    onPoint(null);
+  }, []);
 
   if (!after) return <div className="nothing"><Icon name="notes" size={44} /><p>{words.noNotes}</p></div>;
-  if (earlier?.of !== after.version) return null;
+  if (handed?.of !== after.version) return null;
 
-  const { answers, changes, proposals } = releaseNotes(earlier.plot, after, draft);
+  const { answers, changes, proposals } = releaseNotes(handed.plot, after, draft);
   const questions = (viewing ?? draft).questions.filter((question) => question.answer === undefined);
   const done = answers.filter((note) => note.kind === 'done').length;
   const summary = after.renders.find((render) => render.version === after.version)?.note;
@@ -68,28 +83,46 @@ export function Notes({ arrived, onSeen, onPoint, onOpen }: Props) {
   const row = (key: string, icon: IconName, kind: string, range: Range, onClick: (() => void) | null, body: ReactNode) => {
     const props = {
       className: `note-row ${kind}`,
-      onPointerEnter: () => onPoint(range), onPointerLeave: () => onPoint(null),
-      onFocus: () => onPoint(range), onBlur: () => onPoint(null),
+      onPointerEnter: () => point(range), onPointerLeave: leave, onFocus: () => point(range), onBlur: leave,
     };
     const content = <><Icon name={icon} size={13} /><div>{body}</div></>;
     // There is nothing left to open for a bar that is gone.
     return onClick ? <button key={key} {...props} onClick={onClick}>{content}</button> : <div key={key} {...props}>{content}</div>;
   };
-  const noteRow = (note: Note, icon: IconName, kind: string, title: string, lines: string[]) => {
+  const noteRow = (note: Note, icon: IconName, kind: string, body: ReactNode, key = '') => {
     const gone = note.bars.length > 0 && !note.bars.some((bar) => shown.some((item) => item.id === bar.id));
-    return row(`${note.kind}:${note.bars[0]?.id ?? ''}:${note.key}`, icon, kind, rangeOf(after, note.bars), gone ? null : () => open(note),
-      <>{title}{lines.filter(Boolean).map((line, i) => <small key={i}>{line}</small>)}</>);
+    return row(`${note.kind}:${note.bars[0]?.id ?? ''}:${note.key}:${key}`, icon, kind, rangeOf(after, note.bars), gone ? null : () => open(note), body);
   };
-  const nameOf = ({ bars }: Note) => {
-    const [first, ...rest] = bars;
-    return first ? words.quoted(barLabel(first, words), rest.length) : words.tabAll;
+  /** The answer, with what changed on the bar for it. */
+  const answer = (note: Note) => {
+    const text = note.kind === 'done' ? note.reply : words.couldNot(note.reply);
+    return <>{note.text}{(text || note.changes.length > 0) && <small>{text}{note.changes.length > 0 && words.aside(note.changes.map(says))}</small>}</>;
+  };
+  /** One line for everything done unasked: the name of the bar, then what happened to it. */
+  const unasked = (note: Note) => {
+    const [first, ...rest] = note.bars;
+    const line = (name: string, what: string, key = '') => noteRow(note, first?.type ?? 'notes', first?.type ?? '', <><span className="of-name">{name}</span>{what}</>, key);
+    const name = first ? barLabel(first, words) : '';
+    if (note.kind === 'added') return [line(name, words.wasAdded)];
+    if (note.kind === 'removed') return [line(name, words.wasRemoved)];
+    if (note.delta !== undefined) return [line(name, words.movedBy(rest.length, note.delta))];
+    return note.changes.map(({ field, before, after: next }) => {
+      const label = words.fields[field] ?? field;
+      if (!first) return line(label, words.setTo('', flat(next)), field);
+      const by = Number(next) - Number(before);
+      if (field === 'start') return line(name, words.movedBy(0, by), field);
+      if (field === 'duration') return line(name, words.stretchedBy(by), field);
+      if (field === 'type') return line(name, words.setTo(label, words.type[next as BarType]), field);
+      const old = field === 'text' ? String(before).trim().split('\n')[0] : '';
+      return line(old || name, words.setTo(label, field.endsWith('.duration') ? words.seconds(Number(next)) : flat(next)), field);
+    });
   };
   const says = (change: FieldChange) => {
     const { field, before, after: next } = change;
     if (field === 'type') return words.became(words.fields.type!, words.type[before as BarType], words.type[next as BarType]);
     const delta = typeof before === 'number' && typeof next === 'number' ? next - before : 0;
     if (field === 'start') return words.startsBy(delta);
-    if (field === 'duration') return words.longerBy(delta, Number(before), Number(next));
+    if (field === 'duration') return words.longerBy(delta);
     return words.became(words.fields[field] ?? field, flat(before) || words.nothingThere, flat(next) || words.nothingThere);
   };
   const question = (item: Question) => row(item.id, 'question', '', rangeOf(after, after.bars.filter((bar) => bar.id === item.bar), after.bars.some((bar) => bar.id === item.bar) ? undefined : item.at),
@@ -99,16 +132,13 @@ export function Notes({ arrived, onSeen, onPoint, onOpen }: Props) {
     <div className={isNew ? 'notes-list arrived' : 'notes-list'} key={after.version}>
       <div className="notes-head"><h2>V{after.version}</h2>{answers.length > 0 && <span>{words.handled(done, answers.length)}</span>}</div>
       {summary && <p className="note">{summary}</p>}
-      {earlier.plot && answers.length + changes.length + proposals.length === 0 && <p className="note">{words.noChanges}</p>}
+      {handed.plot && answers.length + changes.length + proposals.length === 0 && <p className="note">{words.nothingUnasked}</p>}
       {answers.length > 0 && <h3>{words.answers}</h3>}
-      {answers.map((note) => noteRow(note, note.kind === 'done' ? 'check' : 'warning', note.kind, note.text, [note.kind === 'done' ? note.reply : words.couldNot(note.reply), ...note.changes.map(says)]))}
-      {changes.length > 0 && <h3>{answers.length > 0 ? words.otherChanges : words.changes}</h3>}
-      {changes.map((note) => {
-        const lines = note.kind === 'added' || note.kind === 'removed' ? [words[note.kind]] : note.delta !== undefined ? [words.startsBy(note.delta)] : note.changes.map(says);
-        return noteRow(note, note.bars[0]?.type ?? 'notes', `of-kind ${note.bars[0]?.type ?? ''}`, nameOf(note), lines);
-      })}
+      {answers.map((note) => noteRow(note, note.kind === 'done' ? 'check' : 'warning', note.kind, answer(note)))}
+      {changes.length > 0 && <h3>{words.unasked}</h3>}
+      {changes.flatMap(unasked)}
       {proposals.length > 0 && <h3>{words.proposals}</h3>}
-      {proposals.map((note) => noteRow(note, 'instruction', '', nameOf(note), note.changes.length ? note.changes.map(says) : [words.removeBar]))}
+      {proposals.map((note) => noteRow(note, 'instruction', note.bars[0]!.type, <><span className="of-name">{barLabel(note.bars[0]!, words)}</span>{words.aside(note.changes.length ? note.changes.map(says) : [words.removeBar])}</>))}
       {questions.length > 0 && <h3>{words.questions(questions.length)}</h3>}
       {questions.map(question)}
     </div>

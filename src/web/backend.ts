@@ -17,6 +17,8 @@ export interface Backend {
   handOff(revision: string, quality: Quality): Promise<RemoteState>;
   recall(): Promise<RemoteState>;
   version(version: number): Promise<Plot>;
+  /** The plot as the AI got it, before it changed anything. */
+  handed(version: number): Promise<Plot>;
   /** Calls back whenever the plot may have changed elsewhere, and with every change of what the AI is doing. Returns the way to stop. */
   subscribe(onChange: () => void, onAi: (status: AiStatus) => void): () => void;
   mediaUrl(path: string): string;
@@ -39,6 +41,7 @@ export const localServer: Backend = {
   handOff: (revision, quality) => call('POST', '/api/handoff', { revision, quality }),
   recall: () => call('POST', '/api/recall', {}),
   version: (version) => call('GET', `/api/versions/${version}`),
+  handed: (version) => call('GET', `/api/versions/${version}/handed`),
   subscribe(onChange, onAi) {
     const events = new EventSource('/api/events');
     events.addEventListener('change', onChange);

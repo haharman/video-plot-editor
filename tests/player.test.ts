@@ -28,6 +28,19 @@ test('playback stops at the end, and starts over from there', () => {
   expect(player.time).toBe(0);
 });
 
+test('on loop, playback starts over at the end', () => {
+  const player = at(3, 4);
+  player.loop = true;
+  player.play();
+  vi.advanceTimersByTime(2000);
+  expect(player.playing).toBe(true);
+  expect(player.time).toBeCloseTo(1, 1);
+  // Nothing is left to play.
+  player.setDuration(0);
+  vi.advanceTimersByTime(50);
+  expect(player.playing).toBe(false);
+});
+
 test('marking a range plays at the chosen speed and past the end', () => {
   const player = at(4, 4, 2);
   player.openEnded = true;

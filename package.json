@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "description": "A lightweight timeline where a human adjusts an AI-drafted video plot, and the AI works only from the diff.",
   "license": "MIT",
+  "homepage": "https://github.com/haharman/video-plot-editor",
+  "repository": "github:haharman/video-plot-editor",
   "type": "module",
   "engines": {
     "node": ">=22.18"

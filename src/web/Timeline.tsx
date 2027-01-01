@@ -74,6 +74,14 @@ function Growing({ mark, bars, place }: { mark: Mark; bars: Bar[]; place: (bar: 
   return <div className={`bar growing ${mark.type}`} style={place(settleLanes([...bars, bar], [''], POINT_SPAN).at(-1)!)} />;
 }
 
+/** A bar slopes up to its full height over its fade-in, and down over its fade-out. Long fades meet below the top. */
+function outline({ duration, in: { duration: rise }, out: { duration: fall } }: Bar): string | undefined {
+  if (!rise && !fall) return undefined;
+  const from = (rise / duration) * 100, to = 100 - (fall / duration) * 100;
+  if (from <= to) return `polygon(0 100%, ${from}% 0, ${to}% 0, 100% 100%)`;
+  return `polygon(0 100%, ${(rise / (rise + fall)) * 100}% ${100 - (duration / (rise + fall)) * 100}%, 100% 100%)`;
+}
+
 export function Timeline({ plot, diff, mark, onLanes, onCreate, onSelectBar }: Props) {
   const { editor, player, words } = useApp();
   const { selection, viewing } = useEditorState();
@@ -408,8 +416,7 @@ export function Timeline({ plot, diff, mark, onLanes, onCreate, onSelectBar }: P
             return (
               <button key={bar.id} className={`bar ${classes(bar)}`} {...handlers(bar)} title={overlapping.has(bar.id) ? words.overlap : bar.locked ? words.holdToUnlock : undefined}
                 style={{ left: PAD + bar.start * px, width: Math.max(4, w), top: RULER + bar.lane * lane + LANE_GAP / 2, height: lane - LANE_GAP, ...(w < 30 && { paddingInline: Math.max(0, (w - 12) / 2) }) }}>
-                {bar.in.duration > 0 && <i className="fin" style={{ width: bar.in.duration * px }} />}
-                {bar.out.duration > 0 && <i className="fout" style={{ width: bar.out.duration * px }} />}
+                <i className="shape" style={{ clipPath: outline(bar) }} />
                 <span className={fit.lines ? 'label' : 'label bare'} style={{ paddingLeft: fit.left, paddingRight: fit.right }}>
                   <Icon name={bar.type} size={12} />
                   {fit.lines > 0 && <span className="words" style={{ WebkitLineClamp: fit.lines }}>{first}{more.length > 0 && <small>{`\n${more.join('\n')}`}</small>}</span>}

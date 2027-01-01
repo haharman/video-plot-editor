@@ -20,17 +20,17 @@ export interface Note {
 export interface ReleaseNotes {
   /** What came of each instruction, with what could not be done first. */
   answers: Note[];
-  /** What else is different from the video before, in time order. */
+  /** What the AI changed without being asked, in time order. */
   changes: Note[];
   /** The AI's edits that lost to a later edit by the human, and can still be adopted. */
   proposals: Note[];
 }
 
 /**
- * What is new in a video, compared with the one before it.
+ * What the AI made of a version. `handed` is the plot as it got it, so what the human changed is not in here.
  * `draft` is where the AI's lost edits are kept.
  */
-export function releaseNotes(before: Plot | null, after: Plot, draft: Plot): ReleaseNotes {
+export function releaseNotes(handed: Plot | null, after: Plot, draft: Plot): ReleaseNotes {
   const { version } = after;
   const now = new Map(after.bars.map((bar) => [bar.id, bar]));
   const note = (key: string, kind: Note['kind'], bars: Bar[], more: Partial<Note> = {}): Note => ({ key, kind, bars, text: '', reply: '', changes: [], ...more });
@@ -44,9 +44,8 @@ export function releaseNotes(before: Plot | null, after: Plot, draft: Plot): Rel
     .map((entry) => note(entry.id, 'done', bars, { text: entry.text, reply: entry.response })));
 
   const changes: Note[] = [];
-  // Without an earlier video everything is new, and listing it all would say nothing.
-  if (before) {
-    const diff = diffPlots(before, after);
+  if (handed) {
+    const diff = diffPlots(handed, after);
     for (const { bar, changes: fields } of diff.changed) {
       // What changed on a bar belongs to the answer about it, if there is one.
       const answer = done.find((item) => item.bars[0]?.id === bar.id);

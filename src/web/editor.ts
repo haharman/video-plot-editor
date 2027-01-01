@@ -48,7 +48,7 @@ export class Editor {
   private lastEdit = { key: '', at: 0 };
   private timer: ReturnType<typeof setTimeout> | undefined;
   private autosave = true;
-  private readonly delivered = new Map<number, Plot>();
+  private readonly handedOver = new Map<number, Plot>();
   /** Backend calls run one after another. */
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -156,14 +156,12 @@ export class Editor {
   /** The release notes of the version that arrived are on screen. */
   seen = (): void => this.set({ arrived: null });
 
-  /** The last version with a video before this one. */
-  async before(version: number): Promise<Plot | null> {
-    const earlier = Math.max(0, ...this.state.draft.renders.map((render) => render.version).filter((other) => other < version));
-    if (!earlier) return null;
+  /** A version as the AI got it. null if that cannot be read. */
+  async handed(version: number): Promise<Plot | null> {
     try {
-      // What was delivered stays as it is, so once is enough.
-      const plot = this.delivered.get(earlier) ?? await this.backend.version(earlier);
-      this.delivered.set(earlier, plot);
+      // What was handed over stays as it is, so once is enough.
+      const plot = this.handedOver.get(version) ?? await this.backend.handed(version);
+      this.handedOver.set(version, plot);
       return plot;
     } catch (error) {
       this.set({ error: (error as Error).message });

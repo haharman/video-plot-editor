@@ -15,6 +15,8 @@ export class Player {
   duration = 0;
   /** Set while a range is being marked: playback goes on past the end. */
   openEnded = false;
+  /** Starts over at the end instead of stopping. */
+  loop = false;
   private media: Media | null = null;
   private frame = 0;
   private last = 0;
@@ -69,7 +71,7 @@ export class Player {
   /** Ends the marking of a range. Playback goes on only if it was running before and something is left to play. */
   closeEnd(keepPlaying: boolean): void {
     const past = this.time >= this.duration;
-    if (!keepPlaying || past) this.pause();
+    if (!keepPlaying || (past && !this.loop)) this.pause();
     this.openEnded = false;
   }
 
@@ -100,6 +102,14 @@ export class Player {
     this.media?.element.play().catch(() => undefined);
   }
 
+  /** What happens at the end. */
+  private finish(): void {
+    if (!this.loop || this.duration === 0) return this.pause();
+    this.seek(0);
+    this.startMedia();
+    this.frame = requestAnimationFrame(this.tick);
+  }
+
   private tick = (now: number): void => {
     if (!this.playing) return;
     const elapsed = ((now - this.last) / 1000) * this.rate;
@@ -107,10 +117,10 @@ export class Player {
     if (this.media && !this.pastMedia()) {
       const { element, toTimeline } = this.media;
       if (!element.seeking) this.time = Math.min(this.limit, toTimeline(element.currentTime));
-      if (element.ended && !this.openEnded) return this.pause();
+      if (element.ended && !this.openEnded) return this.finish();
     } else {
       this.time = Math.min(this.limit, this.time + Math.max(0, elapsed));
-      if (this.time >= this.limit) return this.pause();
+      if (this.time >= this.limit) return this.finish();
     }
     this.emit();
     this.frame = requestAnimationFrame(this.tick);
