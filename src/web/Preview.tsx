@@ -7,12 +7,14 @@ interface Props {
   plot: Plot;
   /** Set to show the AI's video instead of the cards. */
   output: { video: string; plot: Plot } | null;
+  /** The picture stands for the project as a whole, so clicking it opens the project's panel. */
+  onClick: () => void;
 }
 
-export function Preview({ plot, output }: Props) {
+export function Preview({ plot, output, onClick }: Props) {
   return (
     <section className="stage">
-      <div className="frame" style={{ '--ratio': plot.width / plot.height } as React.CSSProperties}>
+      <div className="frame" onClick={onClick} style={{ '--ratio': plot.width / plot.height } as React.CSSProperties}>
         {output ? <Output plot={plot} output={output} /> : <Cards plot={plot} />}
       </div>
     </section>

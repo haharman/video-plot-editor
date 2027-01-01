@@ -6,7 +6,7 @@ import { TextField } from './TextField.tsx';
 /** What the AI was unsure about. It went on with the marked answer; another one is for the next version. */
 export function Questions({ plot, disabled }: { plot: Plot; disabled: boolean }) {
   const { words } = useApp();
-  if (!plot.questions.length) return <p className="note">{words.noQuestions}</p>;
+  if (!plot.questions.length) return <div className="nothing"><Icon name="robot" size={44} /><p>{words.noQuestions}</p></div>;
   return plot.questions.map((question) => <Card key={question.id} plot={plot} question={question} disabled={disabled} />);
 }
 

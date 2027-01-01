@@ -118,7 +118,7 @@ dt { color: var(--text); }
 
 /* Preview */
 .stage { background: #000; display: grid; place-items: center; overflow: hidden; container-type: size; min-width: 0; }
-.frame { position: relative; width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); overflow: hidden; container-type: size; background: var(--screen); }
+.frame { position: relative; width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); overflow: hidden; container-type: size; background: var(--screen); cursor: pointer; }
 .card { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 0 6%; background: var(--screen); font-weight: 700; font-size: 8.5cqh; }
 .card .long { font-size: 5.6cqh; }
 .card small { display: block; margin-top: 2cqh; font-size: 4.4cqh; font-weight: 400; color: var(--muted); white-space: pre-wrap; }
@@ -164,6 +164,8 @@ select.field option { background: var(--panel); }
 .scrub.off span { border-color: transparent; }
 h3 { font-size: 12px; font-weight: 600; padding-top: 4px; }
 .note { color: var(--muted); }
+.nothing { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--muted); text-align: center; }
+.nothing .ic { opacity: .3; stroke-width: .8; }
 .problem { padding: 0 8px; color: #ffb4a6; overflow-wrap: anywhere; }
 /* An instruction already given is a note in the instruction colour; the dark well below it takes the next one. */
 .ask { position: relative; padding: 5px 28px 5px 8px; border-radius: 4px; background: color-mix(in srgb, var(--instruction) 42%, var(--panel)); }

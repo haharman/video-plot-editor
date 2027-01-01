@@ -150,7 +150,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
     <div className={`app ${beside ? 'beside' : 'stacked'}`} style={style}>
       <Header settings={settings} onSettings={onSettings} onAsk={() => setTab('ask')} onView={(version) => void view(version)}
         onRestore={() => { if (viewing) void view(null).then(() => editor.rewind(viewing)); }} />
-      <Preview plot={plot} output={showsOutput && videoPlot ? { video: editor.backend.mediaUrl(render.video), plot: videoPlot } : null} />
+      <Preview plot={plot} onClick={() => setTab('all')} output={showsOutput && videoPlot ? { video: editor.backend.mediaUrl(render.video), plot: videoPlot } : null} />
       {beside ? (
         <>
           <Split name="top" label={words.splitRow} onReset={() => onSettings({ top: null })}
