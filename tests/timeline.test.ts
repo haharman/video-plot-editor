@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { PlotSchema } from '../src/core/schema.ts';
-import { activeBars, moveBars, opacityAt, overlappingSubtitles, resizeBar, resizeBars, sameScene, settleLanes, tidyLanes } from '../src/core/timeline.ts';
+import { activeBars, moveBars, opacityAt, overlappingSubtitles, resizeBar, resizeBars, sameScene, settleLanes, tidyLanes, usualLength } from '../src/core/timeline.ts';
 import { bars, byId } from './helpers.ts';
 
 const abc = () => bars({ id: 'a', start: 0, duration: 2 }, { id: 'b', start: 2, duration: 2 }, { id: 'c', start: 4, duration: 2 });
@@ -165,6 +165,17 @@ describe('tidying lanes', () => {
       expect(tidyLanes(tidy, 0.3)).toBe(tidy);
     }
   });
+});
+
+test('a new bar is as long as the others of its kind usually are', () => {
+  const of = (type: string, ...lengths: number[]) => usualLength(bars(...lengths.map((duration, i) => ({ id: `x${i}`, type, start: i, duration })), { id: 'other', type: 'audio', duration: 30 }), type as 'video');
+  expect(of('video')).toBe(2);
+  expect(of('video', 4, 5)).toBe(4.5);
+  expect(of('video', 0, 0)).toBe(2);
+  // One that is far longer or shorter does not count, nor does a point.
+  expect(of('subtitle', 3, 3.5, 4, 20, 0.5, 0)).toBe(3.5);
+  expect(of('subtitle', 2, 2, 20)).toBe(2);
+  expect(of('instruction', 5, 5)).toBe(0);
 });
 
 test('switching versions lands on the same scene', () => {

@@ -66,6 +66,30 @@ test('marking during playback lets it go on, as far as there is something to pla
   expect(player.playing).toBe(false);
 });
 
+test('a range can be marked where the video has nothing', () => {
+  const player = at(0, 40);
+  const element = { currentTime: 0, duration: 30, ended: false, seeking: false, playbackRate: 1, play: vi.fn(async () => undefined), pause: vi.fn() };
+  const within = (time: number) => Math.min(time, 30);
+  player.attach({ element: element as unknown as HTMLVideoElement, toMedia: within, toTimeline: within });
+  player.openEnded = true;
+  player.seek(50);
+  player.play();
+  vi.advanceTimersByTime(1000);
+  expect(element.play).not.toHaveBeenCalled();
+  expect(player.time).toBeCloseTo(51, 1);
+  player.closeEnd(false);
+  expect(player.time).toBeCloseTo(51, 1);
+
+  // Where it has something, the video is the clock.
+  player.openEnded = true;
+  player.seek(10);
+  player.play();
+  expect(element.play).toHaveBeenCalledTimes(1);
+  element.currentTime = 12;
+  vi.advanceTimersByTime(50);
+  expect(player.time).toBe(12);
+});
+
 test('an empty project can be marked too', () => {
   const player = at(0, 0);
   player.play();

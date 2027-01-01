@@ -198,8 +198,8 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
           <Split name="timeline" label={words.splitTimeline} onReset={() => onSettings({ timeline: null })} size={timeline} onSize={(size) => onSettings({ timeline: Math.max(0, size) })} />
         </>
       )}
-      <Deck loop={settings.loop} onLoop={(loop) => onSettings({ loop })} onMark={setMark} onAdd={(type, start, duration) => create(type, start, 0, duration)} />
-      <Timeline plot={plot} mark={mark} onLanes={setLanes} onCreate={create} onSelectBar={() => open('bar')} />
+      <Deck loop={settings.loop} onLoop={(loop) => onSettings({ loop })} onMark={setMark} onAdd={create} />
+      <Timeline plot={plot} mark={mark} onMark={setMark} onLanes={setLanes} onCreate={create} onSelectBar={() => open('bar')} />
       <Inspector width={room} sides={settings.sides} recent={recent} onOpen={open}
         onMove={(tab, side) => { onSettings({ sides: { ...settings.sides, [tab]: side } }); open(tab); }}
         notes={<Notes arrived={arrived} onSeen={editor.seen} onPoint={setRange} onOpen={open} />}

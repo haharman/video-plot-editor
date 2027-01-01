@@ -1,23 +1,11 @@
-import { useEffect, useRef } from 'react';
-import { roundTime, type BarType } from '../core/schema.ts';
+import { useRef, type ComponentProps } from 'react';
+import { AddButton } from './AddButton.tsx';
 import { isOffLength, useApp, useEditorState, usePlayer } from './context.ts';
-import { NEW_LENGTH } from './editor.ts';
 import { Icon } from './icons.tsx';
 import { RATES } from './player.ts';
-import { TYPES, type Mark } from './Timeline.tsx';
+import { TYPES } from './Timeline.tsx';
 
-/** A shorter press adds a bar of the usual length, a longer one what was played meanwhile. */
-const TAP_MS = 200;
-const SHORTEST = 0.1;
-/** An instruction is about a moment until it is stretched. */
-const tapped = (type: BarType) => (type === 'instruction' ? 0 : NEW_LENGTH);
-
-interface AddProps {
-  onAdd: (type: BarType, start: number, duration: number) => void;
-  onMark: (mark: Mark | null) => void;
-}
-
-interface Props extends AddProps {
+interface Props extends Pick<ComponentProps<typeof AddButton>, 'onAdd' | 'onMark'> {
   loop: boolean;
   onLoop: (loop: boolean) => void;
 }
@@ -42,49 +30,13 @@ export function Deck({ loop, onLoop, onAdd, onMark }: Props) {
         <div className="clock"><b style={{ minWidth: `${duration.length}ch` }}>{time}</b><span className={offLength ? 'off-length' : ''} title={offLength ? words.offLength(draft.minLength, draft.maxLength) : undefined}>/ {duration}</span></div>
       </div>
       <div className="adds">
-        {TYPES.map((type) => <Add key={type} type={type} disabled={viewing !== null} onAdd={onAdd} onMark={onMark} />)}
+        {TYPES.map((type) => (
+          <AddButton key={type} className="tool add" type={type} disabled={viewing !== null} onAdd={onAdd} onMark={onMark}>
+            <i className={`kind ${type}`}><Icon name="plus" size={9} /><Icon name={type} size={14} /></i><span>{words.type[type]}</span>
+          </AddButton>
+        ))}
       </div>
     </div>
-  );
-}
-
-/** A tap adds a bar at the playhead. Held, it plays until it is let go, and adds what was played as a range. */
-function Add({ type, disabled, onAdd, onMark }: AddProps & { type: BarType; disabled: boolean }) {
-  const { player, words } = useApp();
-  const press = useRef<{ start: number; wasPlaying: boolean; held: boolean; timer: number } | null>(null);
-  const end = (add: boolean) => {
-    const current = press.current;
-    if (!current) return;
-    press.current = null;
-    clearTimeout(current.timer);
-    // Pausing first settles where the video really is.
-    player.closeEnd(current.wasPlaying);
-    onMark(null);
-    if (add) onAdd(type, current.start, current.held ? roundTime(Math.max(SHORTEST, player.time - current.start)) : tapped(type));
-  };
-  useEffect(() => () => end(false), []);
-  return (
-    <button className="tool add" title={`${words.add[type]}\n${words.addHint}`} aria-label={words.add[type]} disabled={disabled}
-      onPointerDown={(e) => {
-        if (e.button !== 0) return;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        const start = roundTime(player.time);
-        const timer = window.setTimeout(() => {
-          press.current!.held = true;
-          onMark({ type, start });
-          if (!player.playing) player.play();
-        }, TAP_MS);
-        press.current = { start, wasPlaying: player.playing, held: false, timer };
-        player.openEnded = true;
-      }}
-      onPointerCancel={() => end(false)}
-      // Comes after every release, also when the window lost the pointer.
-      onLostPointerCapture={() => end(true)}
-      onContextMenu={(e) => e.preventDefault()}
-      // The keyboard has no press to measure.
-      onClick={(e) => { if (e.detail === 0) onAdd(type, roundTime(player.time), tapped(type)); }}>
-      <i className={`kind ${type}`}><Icon name="plus" size={9} /><Icon name={type} size={14} /></i><span>{words.type[type]}</span>
-    </button>
   );
 }
 

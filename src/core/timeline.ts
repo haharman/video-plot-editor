@@ -7,6 +7,22 @@ export const endOf = (bar: Bar): number => roundTime(bar.start + bar.duration);
 
 export const totalDuration = (bars: Bar[]): number => bars.reduce((max, bar) => Math.max(max, endOf(bar)), 0);
 
+/** How long a new bar lasts when none of its kind is there yet. */
+const NEW_LENGTH = 2;
+
+/**
+ * How long a new bar lasts: as long as the others of its kind do on average, leaving out those that are
+ * less than half or more than twice as long as the one in the middle. Instructions start out as points.
+ */
+export function usualLength(bars: Bar[], type: BarType): number {
+  if (type === 'instruction') return 0;
+  const lengths = bars.filter((bar) => bar.type === type && bar.duration > 0).map((bar) => bar.duration).sort((a, b) => a - b);
+  const middle = lengths[Math.floor((lengths.length - 1) / 2)];
+  if (middle === undefined) return NEW_LENGTH;
+  const usual = lengths.filter((length) => length >= middle / 2 && length <= middle * 2);
+  return Math.max(0.1, Math.round((usual.reduce((sum, length) => sum + length, 0) / usual.length) * 10) / 10);
+}
+
 /** Linear fade. 0 outside the bar. */
 export function opacityAt(bar: Bar, t: number): number {
   const fromStart = t - bar.start;

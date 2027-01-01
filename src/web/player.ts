@@ -18,6 +18,8 @@ export class Player {
   /** Starts over at the end instead of stopping. */
   loop = false;
   private media: Media | null = null;
+  /** Set when the range being marked began where the video has nothing. The clock then runs without it. */
+  private alone = false;
   private frame = 0;
   private last = 0;
   private readonly listeners = new Set<() => void>();
@@ -28,7 +30,7 @@ export class Player {
   };
 
   seek(time: number): void {
-    this.time = Math.min(Math.max(0, time), this.duration);
+    this.time = Math.min(Math.max(0, time), this.limit);
     if (this.media) this.media.element.currentTime = this.media.toMedia(this.time);
     this.emit();
   }
@@ -72,7 +74,12 @@ export class Player {
   closeEnd(keepPlaying: boolean): void {
     const past = this.time >= this.duration;
     if (!keepPlaying || (past && !this.loop)) this.pause();
+    const behind = this.pastMedia();
     this.openEnded = false;
+    if (this.playing && behind) {
+      this.seek(this.time);
+      this.startMedia();
+    }
   }
 
   private get limit(): number {
@@ -81,7 +88,7 @@ export class Player {
 
   /** The video is over, but a range is still being marked: the clock takes over. */
   private pastMedia(): boolean {
-    return this.openEnded && this.media !== null && this.media.element.ended;
+    return this.openEnded && this.media !== null && (this.alone || this.media.element.ended);
   }
 
   attach(media: Media): () => void {
@@ -97,7 +104,15 @@ export class Player {
     };
   }
 
+  /** A video that is over would start from its beginning, and take the playhead along. */
+  private hasMoment({ element, toMedia, toTimeline }: Media): boolean {
+    const time = toMedia(this.time);
+    return !(time >= element.duration) && Math.abs(toTimeline(time) - this.time) < 0.05;
+  }
+
   private startMedia(): void {
+    this.alone = this.openEnded && this.media !== null && !this.hasMoment(this.media);
+    if (this.alone) return this.media!.element.pause();
     // Rejects when a pause or a source change comes first; the next play starts it again.
     this.media?.element.play().catch(() => undefined);
   }

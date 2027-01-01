@@ -1,6 +1,6 @@
 import { importPlot, rebase } from '../core/merge.ts';
 import { newestVideo, newId, type Bar, type BarType, type Plot, type Quality } from '../core/schema.ts';
-import { POINT_SPAN, settleLanes } from '../core/timeline.ts';
+import { POINT_SPAN, settleLanes, usualLength } from '../core/timeline.ts';
 import type { AiStatus } from '../core/status.ts';
 import { StaleSave, type Backend, type RemoteState } from './backend.ts';
 
@@ -31,8 +31,6 @@ const EMPTY: Plot = {
   schemaVersion: 1, title: '', version: 1, fps: 30, width: 1920, height: 1080, draftSize: 540, minLength: 0, maxLength: 0,
   font: '', colors: '', rules: '', questions: [], bars: [], instructions: [], history: [], renders: [],
 };
-/** Seconds a new bar lasts when nothing says otherwise. */
-export const NEW_LENGTH = 2;
 const SAVE_DELAY = 300;
 const MERGE_WINDOW = 1000;
 
@@ -113,7 +111,7 @@ export class Editor {
     this.edit((plot) => ({ ...plot, bars: plot.bars.map((bar) => (ids.includes(bar.id) ? { ...bar, locked } : bar)) }));
   }
 
-  addBar(type: BarType, start: number, lane: number, text: string, duration = NEW_LENGTH): void {
+  addBar(type: BarType, start: number, lane: number, text: string, duration = usualLength(this.state.draft.bars, type)): void {
     const id = newId('b', this.state.draft.bars.map((bar) => bar.id));
     const bar: Bar = {
       id, type, start, lane, text, material: '', duration, locked: false,

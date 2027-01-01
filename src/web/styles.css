@@ -378,7 +378,9 @@ h3 { font-size: 12px; font-weight: 600; padding-top: 4px; }
 .ghost { position: absolute; z-index: 1; border: 1px dashed var(--muted); border-radius: 4px; pointer-events: none; }
 .growing { opacity: .8; pointer-events: none; z-index: 3; }
 .add-menu { position: absolute; z-index: 10; display: flex; background: var(--panel); border: 1px solid var(--raise); border-radius: 6px; padding: 3px; box-shadow: 0 6px 20px rgb(0 0 0 / .45); white-space: nowrap; }
-.add-menu button { display: flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 3px; }
+/* Out of the way of the bar that grows, but still there, or the press would end. */
+.add-menu.marking { opacity: 0; }
+.add-menu button { touch-action: none; display: flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 3px; }
 .add-menu button:hover { background: var(--raise); }
 .marquee { position: absolute; z-index: 4; border: 1px solid #fff; background: rgb(255 255 255 / .1); pointer-events: none; }
 .empty { position: absolute; top: 34px; left: 10px; color: var(--muted); pointer-events: none; }

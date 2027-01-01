@@ -4,7 +4,7 @@
  *
  *   npm run check:layout          (set BROWSER to use another Chromium)
  */
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -28,6 +28,8 @@ let where = 'before anything was opened';
 
 /** What a fresh profile would otherwise set up at the start. Edge sometimes ended by itself over it. */
 const BARE = ['--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-component-extensions-with-background-pages', '--disable-background-networking', '--disable-component-update', '--disable-sync'];
+
+const ATTEMPTS = 3;
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -115,7 +117,11 @@ async function openBrowser(profile: string) {
   socket.addEventListener('close', () => {
     if (closing) return;
     console.error(`The browser ended by itself, ${where}.\n${said.slice(-1500)}`);
-    process.exit(2);
+    // Seen only in its first seconds, with nothing wrong in the editor. Everything is checked again, not only the rest.
+    const attempt = Number(process.env.LAYOUT_ATTEMPT ?? 1);
+    if (attempt === ATTEMPTS) process.exit(2);
+    console.error('Starting again.');
+    process.exit(spawnSync(process.execPath, process.argv.slice(1), { stdio: 'inherit', env: { ...process.env, LAYOUT_ATTEMPT: String(attempt + 1) } }).status ?? 2);
   });
   let last = 0;
   const send = (method: string, params = {}) => new Promise<any>((done, fail) => {

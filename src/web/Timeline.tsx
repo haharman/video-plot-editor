@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { newlyAsked } from '../core/diff.ts';
 import { roundTime, type Bar, type BarType, type Plot } from '../core/schema.ts';
-import { endOf, moveBars, overlappingSubtitles, POINT_SPAN, resizeBar, resizeBars, settleLanes, totalDuration } from '../core/timeline.ts';
+import { endOf, moveBars, overlappingSubtitles, POINT_SPAN, resizeBar, resizeBars, settleLanes, totalDuration, usualLength } from '../core/timeline.ts';
 import { fitLabel, FOOT, gridFor, LANE_GAP, laneCount, laneHeight, MIN_BAR_HEIGHT, RULER, scrollStep, snapDelta, snapTargets, zoomAt } from '../core/view.ts';
+import { AddButton } from './AddButton.tsx';
 import { barLabel, barText, useApp, useEditorState, usePlayer } from './context.ts';
 import { Icon } from './icons.tsx';
 
@@ -51,15 +52,17 @@ interface Spot {
 export interface Mark {
   type: BarType;
   start: number;
+  lane: number;
 }
 
 interface Props {
   plot: Plot;
-  /** Told how many lanes are in use, except while a bar is dragged: the layout makes room for them. */
   /** Set while an add button is held: the bar that grows with the playhead. */
   mark: Mark | null;
+  onMark: (mark: Mark | null) => void;
+  /** Told how many lanes are in use, except while a bar is dragged: the layout makes room for them. */
   onLanes: (lanes: number) => void;
-  onCreate: (type: BarType, start: number, lane: number) => void;
+  onCreate: (type: BarType, start: number, lane: number, duration?: number) => void;
   onSelectBar: () => void;
 }
 
@@ -67,10 +70,10 @@ interface Props {
 function Growing({ mark, bars, place }: { mark: Mark; bars: Bar[]; place: (bar: Bar) => React.CSSProperties }) {
   const time = usePlayer((player) => player.time);
   const bar: Bar = {
-    id: '', type: mark.type, start: mark.start, duration: Math.max(0.01, time - mark.start), lane: 0, text: '', material: '', locked: false,
+    id: '', type: mark.type, start: mark.start, duration: Math.max(0.01, time - mark.start), lane: mark.lane, text: '', material: '', locked: false,
     in: { duration: 0, instruction: '' }, out: { duration: 0, instruction: '' }, instructions: [], history: [],
   };
-  return <div className={`bar growing ${mark.type}`} style={place(settleLanes([...bars, bar], [''], POINT_SPAN).at(-1)!)} />;
+  return <div className={`bar growing ${mark.type}`} style={place(settleLanes([...bars, bar], [''], POINT_SPAN).at(-1)!)}><i className="shape" /></div>;
 }
 
 /** A bar slopes up to its full height over its fade-in, and down over its fade-out. Long fades meet below the top. */
@@ -81,7 +84,7 @@ function outline({ duration, in: { duration: rise }, out: { duration: fall } }: 
   return `polygon(0 100%, ${(rise / (rise + fall)) * 100}% ${100 - (duration / (rise + fall)) * 100}%, 100% 100%)`;
 }
 
-export function Timeline({ plot, mark, onLanes, onCreate, onSelectBar }: Props) {
+export function Timeline({ plot, mark, onMark, onLanes, onCreate, onSelectBar }: Props) {
   const { editor, player, words } = useApp();
   const { selection, viewing, base, pendingPlot } = useEditorState();
   const scroller = useRef<HTMLDivElement>(null);
@@ -94,6 +97,8 @@ export function Timeline({ plot, mark, onLanes, onCreate, onSelectBar }: Props) 
   const [marquee, setMarquee] = useState<Marquee | null>(null);
   const live = useRef<Drag | null>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
+  /** The kind of bar the pointer is on in the menu of that spot. */
+  const [aim, setAim] = useState<BarType>('video');
   const dismissed = useRef(false);
   /** The last press on a bar, to notice a double click: with the pointer captured, the bar gets no such event. */
   const pressed = useRef({ id: '', at: 0, x: 0, y: 0 });
@@ -191,6 +196,8 @@ export function Timeline({ plot, mark, onLanes, onCreate, onSelectBar }: Props) 
     if (!spot) return;
     const close = (e: Event) => {
       if (e instanceof KeyboardEvent ? e.key !== 'Escape' : e.target instanceof Element && e.target.closest('.add-menu')) return;
+      // A finger that slips on the trackpad must not end the marking.
+      if (e.type === 'wheel' && player.openEnded) return;
       if (e.type === 'pointerdown') {
         dismissed.current = true;
         addEventListener('pointerup', () => setTimeout(() => (dismissed.current = false)), { once: true });
@@ -334,6 +341,7 @@ export function Timeline({ plot, mark, onLanes, onCreate, onSelectBar }: Props) 
     const snapped = raw + snapDelta([raw], 0, snapTargets(bars, new Set(), [player.time]), SNAP_PIXELS / px);
     const start = snapped === raw ? Math.round(raw * 10) / 10 : roundTime(snapped);
     const element = scroller.current!;
+    setAim('video');
     setSpot({
       start,
       lane: Math.min(lanes, Math.floor(marquee.y0 / lane)),
@@ -436,7 +444,7 @@ export function Timeline({ plot, mark, onLanes, onCreate, onSelectBar }: Props) 
           })}
           {bars.length === 0 && !viewing && <p className="empty">{words.empty}</p>}
           {mark && <Growing mark={mark} bars={bars} place={(bar) => ({ left: PAD + bar.start * px, width: Math.max(4, bar.duration * px - 2), top: RULER + bar.lane * lane + LANE_GAP / 2, height: lane - LANE_GAP })} />}
-          {spot && <div className="ghost" style={{ left: PAD + spot.start * px, width: 2 * px, top: RULER + spot.lane * lane + LANE_GAP / 2, height: lane - LANE_GAP }} />}
+          {spot && !mark && <div className="ghost" style={{ left: PAD + spot.start * px, width: Math.max(2, usualLength(bars, aim) * px - 2), top: RULER + spot.lane * lane + LANE_GAP / 2, height: lane - LANE_GAP }} />}
           {marquee && (
             <div className="marquee" style={{ left: PAD + Math.min(marquee.x0, marquee.x1), top: RULER + Math.min(marquee.y0, marquee.y1), width: Math.abs(marquee.x1 - marquee.x0), height: Math.abs(marquee.y1 - marquee.y0) }} />
           )}
@@ -444,11 +452,12 @@ export function Timeline({ plot, mark, onLanes, onCreate, onSelectBar }: Props) 
         </div>
       </div>
       {spot && (
-        <div className="add-menu" role="menu" style={{ left: `clamp(8px, ${spot.left}px, calc(100% - 200px))`, top: `min(${spot.top + 8}px, calc(100% - 36px))` }}>
+        <div className={mark ? 'add-menu marking' : 'add-menu'} role="menu" style={{ left: `clamp(8px, ${spot.left}px, calc(100% - 200px))`, top: `min(${spot.top + 8}px, calc(100% - 36px))` }}>
           {TYPES.map((type) => (
-            <button key={type} role="menuitem" aria-label={words.add[type]} onClick={() => { setSpot(null); onCreate(type, spot.start, spot.lane); }}>
+            <AddButton key={type} role="menuitem" type={type} spot={spot} onMark={onMark} onPointerEnter={() => setAim(type)}
+              onAdd={(...bar) => { setSpot(null); onCreate(...bar); }}>
               <i className={`kind ${type}`}><Icon name={type} size={16} /></i>{words.type[type]}
-            </button>
+            </AddButton>
           ))}
         </div>
       )}
