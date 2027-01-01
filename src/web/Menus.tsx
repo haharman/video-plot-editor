@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { PlotSchema } from '../core/schema.ts';
+import { POINT_SPAN, tidyLanes } from '../core/timeline.ts';
 import { useApp, useEditorState } from './context.ts';
 import { baseName, downloadName } from './filename.ts';
 import { swatches, type Colors, type Settings } from './settings.ts';
@@ -112,6 +113,7 @@ export function Menus({ settings, onSettings }: Props) {
         {item(words.redo, editor.redo, { off: !canRedo || viewing !== null, keys: 'Ctrl+Y' })}
         <hr />
         {item(words.selectAll, () => editor.select(editor.shown.bars.map((bar) => bar.id)), { keys: 'Ctrl+A' })}
+        {item(words.tidy, () => editor.edit((plot) => { const bars = tidyLanes(plot.bars, POINT_SPAN); return bars === plot.bars ? plot : { ...plot, bars }; }), { off: viewing !== null })}
       </>
     ),
     view: () => (

@@ -38,6 +38,7 @@ header { position: sticky; top: 0; z-index: 15; display: grid; grid-template-col
 .deck { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: 4px; height: 28px; flex: none; padding: 0 6px; background: var(--panel); border-top: 1px solid var(--line); white-space: nowrap; }
 .clock b { font-weight: 400; font-size: 13px; }
 .clock span { color: var(--muted); }
+.clock .off-length { color: #ffb4a6; }
 .clock { padding-left: 4px; }
 .transport { display: flex; align-items: center; gap: 4px; }
 .transport .tool { min-width: 28px; }
@@ -69,22 +70,23 @@ dl div { display: flex; justify-content: space-between; gap: 12px; padding: 1px 
 dt { color: var(--text); }
 
 /* Preview */
-.stage { background: var(--screen); display: grid; place-items: center; overflow: hidden; container-type: size; min-width: 0; height: min(100vw / var(--ratio), var(--preview)); flex: none; }
-.frame { position: relative; width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); overflow: hidden; container-type: size; }
+.stage { background: #000; display: grid; place-items: center; overflow: hidden; container-type: size; min-width: 0; width: 100%; aspect-ratio: var(--ratio); max-height: var(--preview); flex: none; }
+.frame { position: relative; width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); overflow: hidden; container-type: size; background: var(--screen); }
 .card { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 0 6%; background: var(--screen); font-weight: 700; font-size: 8.5cqh; }
 .card .long { font-size: 5.6cqh; }
 .card small { display: block; margin-top: 2cqh; font-size: 4.4cqh; font-weight: 400; color: var(--muted); white-space: pre-wrap; }
 .subtitles { position: absolute; inset: auto 4% 7%; text-align: center; font-weight: 700; font-size: 5.6cqh; white-space: pre-wrap; text-shadow: 0 0 4px var(--screen), 0 0 2px var(--screen); }
-video { width: 100%; height: 100%; display: block; }
+video { width: 100%; height: 100%; display: block; background: #000; }
 
 /* Input */
 .input { background: var(--panel); min-width: 0; flex: 1; border-top: 1px solid var(--line); }
 .tabs { display: flex; gap: 14px; padding: 0 6px 0 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .tabs button { padding: 5px 0 4px; color: var(--muted); border-bottom: 2px solid transparent; overflow: hidden; text-overflow: ellipsis; }
 .tabs .on { color: var(--text); border-color: var(--accent); }
-.tabs .lock { margin-left: auto; padding: 0 6px; flex: none; display: grid; place-items: center; }
-.tabs .lock:hover:enabled { color: var(--text); }
-.tabs .lock.locked { color: var(--text); }
+.lock { margin-left: auto; display: flex; align-items: center; gap: 2px; flex: none; }
+.lock span { font-size: 11px; color: #8c8c8c; }
+.tabs .lock button { position: relative; display: grid; place-items: center; align-self: stretch; padding: 0 6px; border: 0; }
+.tabs .lock button:hover:enabled, .tabs .lock [aria-pressed=true] { color: var(--text); }
 .body { padding: 8px 10px 16px; display: flex; flex-direction: column; gap: 5px; }
 .name { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
 .field { background: var(--well); border-radius: 3px; padding: 3px 6px; width: 100%; min-width: 0; resize: none; display: block; user-select: text; field-sizing: content; }
@@ -100,6 +102,8 @@ input.field { field-sizing: fixed; }
 .line-field > span { color: var(--muted); align-self: start; padding-top: 3px; }
 .input { --label: 3em; }
 .input:lang(en) { --label: 4em; }
+.label-text { color: var(--muted); white-space: nowrap; }
+select.field option { background: var(--panel); }
 .scrub { display: flex; align-items: baseline; gap: 8px; cursor: ew-resize; color: var(--muted); touch-action: none; white-space: nowrap; }
 .scrub span { border-bottom: 1px dotted var(--muted); }
 .scrub:hover span, .scrub:active span { color: var(--text); border-color: var(--text); }
@@ -160,8 +164,8 @@ h3 { font-size: 12px; font-weight: 600; padding-top: 4px; }
 .bar.changed::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, transparent 0 9px, rgb(255 255 255 / .24) 9px 13px); }
 .bar.changed.locked::before { opacity: .5; }
 .bar.selected { outline: 2px solid #fff; outline-offset: -1px; z-index: 2; }
-/* Fills up while a locked bar is held; the delay keeps a plain click from flashing. */
-.bar.holding::after, .pin-head.holding::after, .pin.holding .pin-label::after { content: ""; position: absolute; inset: 0; background: rgb(255 255 255 / .35); transform-origin: left; animation: hold 1.75s .25s linear both; }
+/* Fills up while a lock is held; the delay keeps a plain click from flashing. */
+.lock .holding::after, .bar.holding::after, .pin-head.holding::after, .pin.holding .pin-label::after { content: ""; position: absolute; inset: 0; background: rgb(255 255 255 / .35); transform-origin: left; animation: hold .85s .15s linear both; }
 @keyframes hold { from { transform: scaleX(0); } }
 .dragging { cursor: grabbing; z-index: 3; }
 .bar.dragging { opacity: .85; }
@@ -187,6 +191,8 @@ h3 { font-size: 12px; font-weight: 600; padding-top: 4px; }
 .pin-head.selected { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
 .pin-label { position: absolute; bottom: 0; left: 2px; padding: 0 7px 0 5px; white-space: nowrap; color: var(--muted); pointer-events: auto; cursor: grab; touch-action: none; border-radius: 0 4px 4px 0; }
 .pin.changed:not(.locked) .pin-label { color: var(--fill); }
+/* Just right of the line: drag to give the pin a length. */
+.pin .grip { left: 2px; width: 10px; pointer-events: auto; touch-action: none; }
 .pin.selected .pin-label { box-shadow: inset 0 0 0 2px #fff; }
 .pin.selected { z-index: 2; }
 .playhead { position: absolute; top: 0; bottom: 0; left: -.5px; width: 1px; background: #fff; z-index: 6; pointer-events: none; }
@@ -257,7 +263,7 @@ h2 { font-size: 14px; font-weight: 600; }
 @media (min-width: 1000px) {
   .app { height: 100vh; display: grid; position: relative; overflow: hidden; grid-template: 32px calc((100vh - 32px) * var(--top)) 28px minmax(0, 1fr) / var(--left) minmax(0, 1fr); }
   header, .deck, .tl { grid-column: 1 / -1; }
-  .stage { height: auto; grid-area: 2 / 1; }
+  .stage { width: auto; max-height: none; aspect-ratio: auto; grid-area: 2 / 1; }
   .input { grid-area: 2 / 2; border: 0; border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
   .body { overflow: auto; flex: 1; scrollbar-width: thin; }
   .deck { grid-row: 3; }

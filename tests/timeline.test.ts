@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { PlotSchema } from '../src/core/schema.ts';
-import { activeBars, moveBars, opacityAt, overlappingSubtitles, resizeBar, sameScene, settleLanes } from '../src/core/timeline.ts';
+import { activeBars, moveBars, opacityAt, overlappingSubtitles, resizeBar, sameScene, settleLanes, tidyLanes } from '../src/core/timeline.ts';
 import { bars, byId } from './helpers.ts';
 
 const abc = () => bars({ id: 'a', start: 0, duration: 2 }, { id: 'b', start: 2, duration: 2 }, { id: 'c', start: 4, duration: 2 });
@@ -74,6 +74,57 @@ describe('lanes', () => {
   test('points need room too', () => {
     const list = bars({ id: 'a', duration: 0 }, { id: 'b', duration: 0 });
     expect(settleLanes(list, ['b']).map((bar) => bar.lane)).toEqual([0, 1]);
+  });
+});
+
+describe('tidying lanes', () => {
+  const layout = (list: ReturnType<typeof bars>) => list.map((bar) => bar.lane);
+
+  test('keeps the order the types are arranged in, one lane each', () => {
+    const list = bars(
+      { id: 's1', type: 'subtitle', start: 0, duration: 4, lane: 0 },
+      { id: 'v1', start: 0, duration: 5, lane: 1 },
+      { id: 'v2', start: 5, duration: 2, lane: 3 },
+      { id: 's2', type: 'subtitle', start: 6, duration: 1, lane: 4 },
+      { id: 'a', type: 'audio', start: 0, duration: 7, lane: 2 },
+    );
+    expect(layout(tidyLanes(list))).toEqual([0, 1, 1, 0, 2]);
+  });
+
+  test('types on the same lane go by how much of it they fill', () => {
+    const list = bars({ id: 'v', start: 0, duration: 1 }, { id: 'a', type: 'audio', start: 2, duration: 5 });
+    expect(layout(tidyLanes(list))).toEqual([1, 0]);
+  });
+
+  test('the bars that fill the lane best stay, and the rest goes right below', () => {
+    const list = bars(
+      { id: 'short', start: 1, duration: 1 }, { id: 'long', start: 0, duration: 9 }, { id: 'later', start: 4, duration: 1 },
+      { id: 's', type: 'subtitle', start: 0, duration: 2, lane: 5 },
+    );
+    expect(layout(tidyLanes(list))).toEqual([1, 0, 1, 2]);
+  });
+
+  test('left-over bars of different types share a lane at the bottom', () => {
+    const list = bars(
+      { id: 'v1', start: 0, duration: 4 }, { id: 'v2', start: 1, duration: 1, lane: 1 },
+      { id: 's1', type: 'subtitle', start: 3, duration: 4, lane: 2 }, { id: 's2', type: 'subtitle', start: 5, duration: 1, lane: 3 },
+    );
+    expect(layout(tidyLanes(list))).toEqual([0, 2, 1, 2]);
+  });
+
+  test('never overlaps, keeps times, uses no lane too many, and settles at once', () => {
+    let seed = 7;
+    const random = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
+    const types = ['video', 'subtitle', 'audio', 'instruction'];
+    for (let round = 0; round < 150; round++) {
+      const list = bars(...Array.from({ length: 1 + random(14) }, (_, i) => ({ id: `b${i}`, type: types[random(4)], start: random(80) / 10, duration: random(40) / 10, lane: random(6) })));
+      const tidy = tidyLanes(list, 0.3);
+      const end = (bar: (typeof tidy)[number]) => bar.start + Math.max(0.3, bar.duration) - 1e-9;
+      for (const a of tidy) for (const b of tidy) if (a !== b && a.lane === b.lane) expect(a.start < end(b) && b.start < end(a)).toBe(false);
+      expect(tidy.map(({ lane, ...rest }) => rest)).toEqual(list.map(({ lane, ...rest }) => rest));
+      expect([...new Set(layout(tidy))].sort((a, b) => a - b)).toEqual(Array.from({ length: Math.max(...layout(tidy)) + 1 }, (_, i) => i));
+      expect(tidyLanes(tidy, 0.3)).toBe(tidy);
+    }
   });
 });
 

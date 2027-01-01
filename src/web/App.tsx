@@ -152,7 +152,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
           onNudge={(by) => onSettings({ top: clamp(settings.top + by / innerHeight, 0.2, 0.85) })} />
       ) : (
         <Split name="preview" label={words.splitRow} onReset={() => onSettings({ preview: null })}
-          onMove={(e) => onSettings({ preview: clamp(e.clientY - above(e.currentTarget).top, 80, innerWidth / (plot.width / plot.height)) })}
+          onMove={(e, grab) => onSettings({ preview: clamp(grab.height + e.clientY - grab.y, 80, innerWidth / (plot.width / plot.height)) })}
           onNudge={(by, split) => onSettings({ preview: clamp(above(split).height + by, 80, innerWidth / (plot.width / plot.height)) })} />
       )}
       <Deck onAdd={(type) => create(type, Math.round(player.time * 10) / 10, 0)} />
@@ -163,7 +163,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
           onNudge={(by, split) => onSettings({ left: clamp((split.getBoundingClientRect().left + by) / innerWidth, 0.2, 0.8) })} />
       ) : (
         <Split name="timeline" label={words.splitTimeline} onReset={() => onSettings({ timeline: null })}
-          onMove={(e) => onSettings({ timeline: clamp(e.clientY - above(e.currentTarget).top, 140, 2000) })}
+          onMove={(e, grab) => onSettings({ timeline: clamp(grab.height + e.clientY - grab.y, 140, 2000) })}
           onNudge={(by, split) => onSettings({ timeline: clamp(above(split).height + by, 140, 2000) })} />
       )}
       <Inspector tab={tab} onTab={setTab} />
@@ -188,7 +188,8 @@ const above = (split: Element) => split.previousElementSibling!.getBoundingClien
 interface SplitProps {
   name: 'top' | 'left' | 'preview' | 'timeline';
   label: string;
-  onMove: (e: React.PointerEvent<HTMLDivElement>) => void;
+  /** `grab`: where the drag began, and how high the part above was. Its position can shift when the page gets shorter. */
+  onMove: (e: React.PointerEvent<HTMLDivElement>, grab: { y: number; height: number }) => void;
   onNudge: (pixels: number, split: HTMLDivElement) => void;
   onReset: () => void;
 }
@@ -196,14 +197,16 @@ interface SplitProps {
 /** A border to drag. Arrow keys move it too, and a double click puts it back. */
 function Split({ name, label, onMove, onNudge, onReset }: SplitProps) {
   const [back, forward] = name === 'left' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
+  const grab = useRef({ y: 0, height: 0 });
   return (
     <div className={`split ${name}`} role="separator" tabIndex={0} aria-label={label} aria-orientation={name === 'left' ? 'vertical' : 'horizontal'}
       onDoubleClick={onReset}
       onPointerDown={(e) => {
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
+        grab.current = { y: e.clientY, height: above(e.currentTarget).height };
       }}
-      onPointerMove={(e) => { if (e.buttons && e.currentTarget.hasPointerCapture(e.pointerId)) onMove(e); }}
+      onPointerMove={(e) => { if (e.buttons && e.currentTarget.hasPointerCapture(e.pointerId)) onMove(e, grab.current); }}
       onKeyDown={(e) => {
         if (e.key !== back && e.key !== forward) return;
         e.preventDefault();

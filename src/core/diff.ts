@@ -2,7 +2,7 @@ import { roundTime, type Bar, type Instruction, type Plot } from './schema.ts';
 import { endOf } from './timeline.ts';
 
 const BAR_FIELDS = ['text', 'start', 'duration'] as const;
-const SETTING_FIELDS = ['title', 'fps', 'width', 'height'] as const;
+const SETTING_FIELDS = ['title', 'fps', 'width', 'height', 'minLength', 'maxLength'] as const;
 
 export interface FieldChange {
   field: string;
@@ -151,7 +151,7 @@ const WORDS = {
 
 const sec = (t: number): string => `${t.toFixed(2).replace(/0$/, '')}s`;
 const show = (field: string, value: string | number): string =>
-  typeof value === 'string' ? JSON.stringify(value) : /start|duration/.test(field) ? sec(value) : String(value);
+  /Length/.test(field) && value === 0 ? 'none' : typeof value === 'string' ? JSON.stringify(value) : /start|duration|Length/.test(field) ? sec(value) : String(value);
 
 export function formatDiff(diff: PlotDiff, lang: Lang = 'en'): string {
   const w = WORDS[lang];

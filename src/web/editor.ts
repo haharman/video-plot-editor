@@ -22,7 +22,7 @@ export interface EditorState {
 }
 
 const EMPTY: Plot = {
-  schemaVersion: 1, title: '', version: 1, fps: 30, width: 1920, height: 1080,
+  schemaVersion: 1, title: '', version: 1, fps: 30, width: 1920, height: 1080, minLength: 0, maxLength: 0,
   bars: [], instructions: [], history: [], renders: [],
 };
 const SAVE_DELAY = 300;

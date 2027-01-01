@@ -1,11 +1,11 @@
 const ja = {
-  untitled: '無題.json', fileName: 'ファイル名', menus: { file: 'ファイル', edit: '編集', view: '表示', help: 'ヘルプ' }, selectAll: 'すべて選択', draft: '下書き', older: '以前の版',
+  untitled: '無題.json', fileName: 'ファイル名', menus: { file: 'ファイル', edit: '編集', view: '表示', help: 'ヘルプ' }, selectAll: 'すべて選択', tidy: 'タイムラインを整理', draft: '下書き', older: '以前の版',
   send: 'AIに渡す', working: (v: number) => `AIがv${v}を作業中`, recall: '取り戻す', restore: 'この版を下書きに戻す', readOnly: '過去の版は閲覧のみです',
   play: '再生', pause: '停止', speed: '再生速度', speedHint: '左右にドラッグして再生速度を変更（ダブルクリックで1×）', undo: '元に戻す', redo: 'やり直す',
   add: { video: '映像を追加', subtitle: '字幕を追加', audio: '音を追加', instruction: '指示を追加' },
   type: { video: '映像', subtitle: '字幕', audio: '音', instruction: '指示' },
   newName: { video: '新しい映像', subtitle: '新しい字幕', audio: '新しい音', instruction: '' }, instructionBar: '指示',
-  tabBar: '数値と指示', tabAll: '全体への指示', lock: 'ロックする', unlock: 'ロックを外す', lockedNote: 'ロック中です。編集できず、AIも変更しません。バーの長押しで解除します', holdToUnlock: '長押しでロックを解除',
+  tabBar: '数値と指示', tabAll: '全体への指示', lock: 'ロックする', unlock: 'ロックを外す', holdToUnlock: '長押しで解除',
   nothing: 'タイムラインのバーを選ぶと、ここで編集できます', many: (n: number) => `${n}本を選択中`, remove: '削除',
   content: '内容', memo: '映像の内容', audioMemo: '曲や効果音の内容、音量など', subtitle: '字幕', start: '開始', duration: '長さ', end: '終了', in: 'イン', out: 'アウト',
   inHint: '入り方の指示', outHint: '消え方の指示', dragHint: '左右にドラッグして調整（Shiftで細かく）',
@@ -16,8 +16,10 @@ const ja = {
   movedTogether: (n: number) => `${n}本をまとめて移動`, added: '追加', removed: '削除', nothingThere: 'なし',
   fields: {
     text: '内容', start: '開始', duration: '長さ', 'in.duration': 'イン', 'out.duration': 'アウト', 'in.instruction': '入り方', 'out.instruction': '消え方',
-    title: 'タイトル', width: '幅', height: '高さ', fps: 'fps',
+    title: 'タイトル', width: '幅', height: '高さ', fps: 'fps', minLength: '最短', maxLength: '最長',
   } as Record<string, string>,
+  ratio: '比率', freeRatio: '自由', noLimit: '指定なし',
+  offLength: (min: number, max: number) => `指定の長さ（${min || ''}〜${max || ''}秒）から外れています`,
   colors: { accent: 'アクセントの色', video: '映像の色', subtitle: '字幕の色', audio: '音の色', instruction: '指示の色' }, otherColor: '他の色', language: '言語', importJson: '読み込み…', exportJson: '書き出し',
   badFile: 'このJSONは読み込めません', dismiss: '閉じる', shortcuts: '操作',
   keys: [
@@ -28,13 +30,13 @@ const ja = {
 export type Words = typeof ja;
 
 const en: Words = {
-  untitled: 'untitled.json', fileName: 'File name', menus: { file: 'File', edit: 'Edit', view: 'View', help: 'Help' }, selectAll: 'Select all', draft: 'draft', older: 'Older',
+  untitled: 'untitled.json', fileName: 'File name', menus: { file: 'File', edit: 'Edit', view: 'View', help: 'Help' }, selectAll: 'Select all', tidy: 'Tidy the timeline', draft: 'draft', older: 'Older',
   send: 'Hand to AI', working: (v) => `AI is working on v${v}`, recall: 'Take back', restore: 'Restore as draft', readOnly: 'Past versions are read-only',
   play: 'Play', pause: 'Pause', speed: 'Speed', speedHint: 'Drag sideways to change the speed (double-click for 1×)', undo: 'Undo', redo: 'Redo',
   add: { video: 'Add video', subtitle: 'Add subtitle', audio: 'Add sound', instruction: 'Add instruction' },
   type: { video: 'Video', subtitle: 'Subtitle', audio: 'Sound', instruction: 'Instruction' },
   newName: { video: 'New video', subtitle: 'New subtitle', audio: 'New sound', instruction: '' }, instructionBar: 'Instruction',
-  tabBar: 'Values and instructions', tabAll: 'Whole video', lock: 'Lock', unlock: 'Unlock', lockedNote: 'Locked. Neither you nor the AI can change it. Hold the bar to unlock', holdToUnlock: 'Hold to unlock',
+  tabBar: 'Values and instructions', tabAll: 'Whole video', lock: 'Lock', unlock: 'Unlock', holdToUnlock: 'Hold to unlock',
   nothing: 'Select a bar on the timeline to edit it here', many: (n) => `${n} bars selected`, remove: 'Delete',
   content: 'Content', memo: 'What the video shows', audioMemo: 'Music or effect, volume and so on', subtitle: 'Subtitle', start: 'Start', duration: 'Length', end: 'End', in: 'In', out: 'Out',
   inHint: 'How it enters', outHint: 'How it leaves', dragHint: 'Drag sideways to adjust (Shift for fine steps)',
@@ -45,8 +47,10 @@ const en: Words = {
   movedTogether: (n) => `${n} bars moved together`, added: 'Added', removed: 'Removed', nothingThere: 'none',
   fields: {
     text: 'Content', start: 'Start', duration: 'Length', 'in.duration': 'In', 'out.duration': 'Out', 'in.instruction': 'Entrance', 'out.instruction': 'Exit',
-    title: 'Title', width: 'Width', height: 'Height', fps: 'fps',
+    title: 'Title', width: 'Width', height: 'Height', fps: 'fps', minLength: 'Shortest', maxLength: 'Longest',
   },
+  ratio: 'Shape', freeRatio: 'Free', noLimit: 'Any',
+  offLength: (min, max) => `Outside the required length (${min || 0} to ${max || 'any'} s)`,
   colors: { accent: 'Accent colour', video: 'Video colour', subtitle: 'Subtitle colour', audio: 'Sound colour', instruction: 'Instruction colour' }, otherColor: 'Other colour', language: 'Language', importJson: 'Import…', exportJson: 'Export',
   badFile: 'This JSON cannot be imported', dismiss: 'Dismiss', shortcuts: 'Controls',
   keys: [

@@ -96,6 +96,68 @@ export function settleLanes(bars: Bar[], ids: Iterable<string>, minSpan = 0.01):
   });
 }
 
+const TYPE_ORDER: BarType[] = ['video', 'subtitle', 'audio', 'instruction'];
+
+/** The bars that can share one lane and together fill the most time. `list` is sorted by start. */
+function fullestLane(list: Bar[], endAt: (bar: Bar) => number): Set<Bar> {
+  const byEnd = [...list].sort((a, b) => endAt(a) - endAt(b));
+  const best = [0];
+  const before = byEnd.map((bar) => byEnd.filter((other) => endAt(other) <= bar.start).length);
+  byEnd.forEach((bar, i) => best.push(Math.max(best[i]!, best[before[i]!]! + endAt(bar) - bar.start)));
+  const chosen = new Set<Bar>();
+  for (let i = byEnd.length; i > 0; ) {
+    if (best[i] === best[i - 1]) i--;
+    else {
+      chosen.add(byEnd[i - 1]!);
+      i = before[i - 1]!;
+    }
+  }
+  return chosen;
+}
+
+/**
+ * Gives every type a lane of its own, in the order the types are already arranged in. Times do not change.
+ *
+ * A type counts as being where most of its time is. Of equal lanes the upper one counts, because
+ * bars only ever drop down by themselves. Its own lane then takes the bars that fill it best. Those
+ * left over share as few lanes as possible: right below the own lane when they are all of one type,
+ * at the bottom when types are mixed. Tidying twice changes nothing.
+ */
+export function tidyLanes(bars: Bar[], minSpan = 0.01): Bar[] {
+  // Hundredths of a second, so that sums compare exactly.
+  const unit = (t: number) => Math.round(t * 100);
+  const timed = bars
+    .map((bar) => ({ ...bar, start: unit(bar.start), duration: unit(Math.max(bar.duration, minSpan)) }))
+    .sort((a, b) => a.start - b.start || b.duration - a.duration);
+  const endAt = (bar: Bar) => bar.start + bar.duration;
+
+  const homes = TYPE_ORDER.flatMap((type, rank) => {
+    const own = timed.filter((bar) => bar.type === type);
+    if (own.length === 0) return [];
+    const time = new Map<number, number>();
+    for (const bar of own) time.set(bar.lane, (time.get(bar.lane) ?? 0) + bar.duration);
+    const [lane] = [...time].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]!;
+    return [{ type, own, lane, share: time.get(lane)!, rank }];
+  }).sort((a, b) => a.lane - b.lane || b.share - a.share || a.rank - b.rank);
+
+  const main = new Map(homes.map(({ type, own }) => [type, fullestLane(own, endAt)]));
+  const extra: Bar[][] = [];
+  for (const bar of timed) {
+    if (main.get(bar.type)!.has(bar)) continue;
+    const free = extra.filter((lane) => endAt(lane.at(-1)!) <= bar.start);
+    const lane = free.find((list) => list.every((other) => other.type === bar.type)) ?? free[0];
+    if (lane) lane.push(bar);
+    else extra.push([bar]);
+  }
+  const isMixed = (lane: Bar[]) => new Set(lane.map((bar) => bar.type)).size > 1;
+  const lanes = [
+    ...homes.flatMap(({ type }) => [[...main.get(type)!], ...extra.filter((lane) => !isMixed(lane) && lane[0]!.type === type)]),
+    ...extra.filter(isMixed),
+  ];
+  const laneOf = new Map(lanes.flatMap((lane, i) => lane.map((bar) => [bar.id, i] as const)));
+  return bars.every((bar) => laneOf.get(bar.id) === bar.lane) ? bars : bars.map((bar) => ({ ...bar, lane: laneOf.get(bar.id)! }));
+}
+
 /** Where the scene shown at `t` in one version sits in another. Falls back to the same second. */
 export function sameScene(from: Bar[], to: Bar[], t: number): number {
   const scene = activeBars(from, 'video', t).at(-1);

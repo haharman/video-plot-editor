@@ -8,14 +8,16 @@ import { TYPES } from './Timeline.tsx';
 /** The strip between the preview and the timeline: playback on the left, new bars on the right. */
 export function Deck({ onAdd }: { onAdd: (type: BarType) => void }) {
   const { player, words } = useApp();
-  const { viewing } = useEditorState();
+  const { viewing, draft } = useEditorState();
   const playing = usePlayer((p) => p.playing);
   const time = usePlayer((p) => p.time.toFixed(2));
   const duration = usePlayer((p) => p.duration.toFixed(2));
+  const total = usePlayer((p) => p.duration);
+  const offLength = total > 0 && (total < draft.minLength || (draft.maxLength > 0 && total > draft.maxLength));
   const label = playing ? words.pause : words.play;
   return (
     <div className="deck">
-      <div className="clock"><b>{time}</b> <span>/ {duration}</span></div>
+      <div className="clock"><b>{time}</b> <span className={offLength ? 'off-length' : ''} title={offLength ? words.offLength(draft.minLength, draft.maxLength) : undefined}>/ {duration}</span></div>
       <div className="transport">
         <button className="tool" aria-label={label} title={label} onClick={player.toggle}><Icon name={playing ? 'pause' : 'play'} size={15} /></button>
         <Rate />

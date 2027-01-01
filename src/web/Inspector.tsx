@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { roundTime, newId, type Bar, type HistoryEntry, type Instruction } from '../core/schema.ts';
+import { roundTime, newId, type Bar, type HistoryEntry, type Instruction, type Plot } from '../core/schema.ts';
+import { RATIOS, ratioOf, reshape, resizeFrame } from '../core/frame.ts';
 import { endOf, fitFades, resizeBar, settleLanes, POINT_SPAN } from '../core/timeline.ts';
 import { useApp, useEditorState } from './context.ts';
+import { HOLD_MS } from './Timeline.tsx';
 import { Icon } from './icons.tsx';
 
 type Tab = 'bar' | 'all';
@@ -19,16 +21,17 @@ export function Inspector({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void 
       <div className="tabs">
         <button className={tab === 'bar' ? 'on' : ''} aria-pressed={tab === 'bar'} onClick={() => onTab('bar')}>{words.tabBar}</button>
         <button className={tab === 'all' ? 'on' : ''} aria-pressed={tab === 'all'} onClick={() => onTab('all')}>{words.tabAll}</button>
-        <button className={`lock ${locked ? 'locked' : ''}`} aria-pressed={locked} aria-label={locked ? words.unlock : words.lock} title={locked ? words.unlock : words.lock}
-          disabled={selected.length === 0 || viewing !== null} onClick={() => editor.setLocked(selection, !locked)}>
-          <Icon name={locked ? 'lock' : 'unlock'} size={14} />
-        </button>
+        <LockButton locked={locked} disabled={selected.length === 0 || viewing !== null} onChange={(next) => editor.setLocked(selection, next)} />
       </div>
       <div className="body">
         {error && <p className="problem">{error}</p>}
         {viewing && <p className="note">{words.readOnly}</p>}
         {tab === 'all' ? (
-          <Instructions key="all" owner={null} instructions={plot.instructions} history={plot.history} disabled={viewing !== null} />
+          <>
+            <Requirements plot={plot} disabled={viewing !== null} />
+            <h3>{words.instructionBar}</h3>
+            <Instructions key="all" owner={null} instructions={plot.instructions} history={plot.history} disabled={viewing !== null} />
+          </>
         ) : bar ? (
           <BarForm key={bar.id} bar={bar} disabled={viewing !== null || bar.locked} />
         ) : (
@@ -39,9 +42,87 @@ export function Inspector({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void 
   );
 }
 
+const FREE = 'free';
+
+/** What the finished video has to be: shape, size, frame rate and length. */
+function Requirements({ plot, disabled }: { plot: Plot; disabled: boolean }) {
+  const { editor, words } = useApp();
+  const known = ratioOf(plot.width, plot.height);
+  const [free, setFree] = useState(!known);
+  const ratio = free ? undefined : known;
+  const set = (change: Partial<Plot>, key: string) => editor.edit((p) => ({ ...p, ...change }), `plot:${key}`);
+  const size = (side: 'width' | 'height') => (
+    <NumberField label={words.fields[side]!} value={plot[side]} min={2} max={16384} digits={0} step={10} disabled={disabled}
+      onChange={(v) => set(resizeFrame(plot, side, v, ratio), 'size')} />
+  );
+  return (
+    <>
+      <div className="nums">
+        <label className="number"><span className="label-text">{words.ratio}</span>
+          <select className="field" disabled={disabled} value={ratio ?? FREE}
+            onChange={(e) => {
+              setFree(e.target.value === FREE);
+              if (e.target.value !== FREE) set(reshape(plot.width, plot.height, e.target.value), 'ratio');
+            }}>
+            {RATIOS.map((item) => <option key={item}>{item}</option>)}
+            <option value={FREE}>{words.freeRatio}</option>
+          </select>
+        </label>
+        {size('width')}
+        {size('height')}
+      </div>
+      <div className="nums">
+        <NumberField label={words.fields.fps!} value={plot.fps} min={1} max={240} digits={2} step={1} disabled={disabled} onChange={(v) => set({ fps: v }, 'fps')} />
+        <NumberField label={words.fields.minLength!} value={plot.minLength} digits={2} step={1} none={words.noLimit} disabled={disabled}
+          onChange={(v) => set({ minLength: v, maxLength: plot.maxLength && Math.max(plot.maxLength, v) }, 'length')} />
+        <NumberField label={words.fields.maxLength!} value={plot.maxLength} digits={2} step={1} none={words.noLimit} disabled={disabled}
+          onChange={(v) => set({ maxLength: v, minLength: v ? Math.min(plot.minLength, v) : plot.minLength }, 'length')} />
+      </div>
+    </>
+  );
+}
+
+/** One click locks. Unlocking takes a long press, as on the bar, so that it does not happen by accident. */
+function LockButton({ locked, disabled, onChange }: { locked: boolean; disabled: boolean; onChange: (locked: boolean) => void }) {
+  const { words } = useApp();
+  const [holding, setHolding] = useState(false);
+  const timer = useRef(0);
+  /** Set until the pointer is released: letting go also clicks, and that must not lock again. */
+  const opened = useRef(false);
+  const stop = () => {
+    clearTimeout(timer.current);
+    setHolding(false);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return (
+    <div className="lock">
+      {locked && !disabled && <span>{words.holdToUnlock}</span>}
+      <button className={holding ? 'holding' : ''} aria-pressed={locked} aria-label={locked ? words.unlock : words.lock} title={locked ? undefined : words.lock} disabled={disabled}
+        onPointerDown={(e) => {
+          opened.current = false;
+          if (!locked || e.button !== 0) return;
+          setHolding(true);
+          timer.current = window.setTimeout(() => {
+            stop();
+            opened.current = true;
+            onChange(false);
+          }, HOLD_MS);
+        }}
+        onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={(e) => e.preventDefault()}
+        onClick={(e) => {
+          // A click without a pointer comes from the keyboard, which has no long press.
+          if (!locked && !opened.current) onChange(true);
+          else if (locked && e.detail === 0) onChange(false);
+          opened.current = false;
+        }}>
+        <Icon name={locked ? 'lock' : 'unlock'} size={14} />
+      </button>
+    </div>
+  );
+}
+
 function BarForm({ bar, disabled }: { bar: Bar; disabled: boolean }) {
   const { editor, words } = useApp();
-  const { viewing } = useEditorState();
   const edit = (change: (bar: Bar) => Bar, key?: string) => editor.editBars([bar.id], change, key && `${key}:${bar.id}`);
   const time = (change: (bars: Bar[]) => Bar[], key: string) =>
     editor.edit((plot) => {
@@ -51,7 +132,6 @@ function BarForm({ bar, disabled }: { bar: Bar; disabled: boolean }) {
 
   return (
     <>
-      {bar.locked && !viewing && <p className="note">{words.lockedNote}</p>}
       {bar.type !== 'instruction' && (
         <label className="line-field"><span>{bar.type === 'subtitle' ? words.subtitle : words.content}</span>
           <textarea className="field two" placeholder={bar.type === 'subtitle' ? undefined : bar.type === 'audio' ? words.audioMemo : words.memo} disabled={disabled} value={bar.text}
@@ -84,22 +164,30 @@ function BarForm({ bar, disabled }: { bar: Bar; disabled: boolean }) {
 interface NumberProps {
   label: string;
   value: number;
+  min?: number;
   max?: number;
+  /** Decimal places. */
+  digits?: number;
+  /** One press of an arrow key. */
+  step?: number;
+  /** Shown instead of 0, for a value that may be left out. */
+  none?: string;
   disabled: boolean;
   onChange: (value: number) => void;
 }
 
 /** Type a number, press the arrow keys, or drag the label sideways. */
-function NumberField({ label, value, max = Infinity, disabled, onChange }: NumberProps) {
+function NumberField({ label, value, min = 0, max = Infinity, digits = 2, step = 0.1, none, disabled, onChange }: NumberProps) {
   const { words } = useApp();
   const [typed, setTyped] = useState<string | null>(null);
   const drag = useRef<{ x: number; value: number } | null>(null);
   const set = (next: number) => {
-    const clean = roundTime(Math.min(max, Math.max(0, next)));
+    const clean = Number(Math.min(max, Math.max(min, next)).toFixed(digits));
     if (Number.isFinite(clean) && clean !== value) onChange(clean);
   };
   const finish = () => {
-    if (typed !== null && typed.trim() !== '') set(Number(typed.replace(/[０-９．]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))));
+    if (typed?.trim() === '' && none !== undefined) set(0);
+    else if (typed !== null && typed.trim() !== '') set(Number(typed.replace(/[０-９．]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))));
     setTyped(null);
   };
   return (
@@ -114,21 +202,21 @@ function NumberField({ label, value, max = Infinity, disabled, onChange }: Numbe
         onPointerMove={(e) => {
           if (!drag.current || !e.currentTarget.hasPointerCapture(e.pointerId) || !e.buttons) return;
           // Step from the last position, so that pressing Shift midway does not make the value jump.
-          const next = drag.current.value + (e.clientX - drag.current.x) * (e.shiftKey ? 0.01 : 0.05);
-          drag.current = { x: e.clientX, value: Math.min(max, Math.max(0, next)) };
+          const next = drag.current.value + (e.clientX - drag.current.x) * (step / 2) * (e.shiftKey ? 0.2 : 1);
+          drag.current = { x: e.clientX, value: Math.min(max, Math.max(min, next)) };
           set(next);
         }}
         onLostPointerCapture={() => (drag.current = null)}>
         <span>{label}</span>
       </div>
-      <input className="field" inputMode="decimal" aria-label={label} disabled={disabled} value={typed ?? value.toFixed(2)}
+      <input className="field" inputMode="decimal" aria-label={label} disabled={disabled} placeholder={none} value={typed ?? (none !== undefined && value === 0 ? '' : digits === 2 && step === 1 ? String(value) : value.toFixed(digits))}
         onFocus={(e) => e.target.select()} onChange={(e) => setTyped(e.target.value)} onBlur={finish}
         onKeyDown={(e) => {
           if (e.key === 'Enter') e.currentTarget.blur();
           if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             e.preventDefault();
             setTyped(null);
-            set(value + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 0.01 : 0.1));
+            set(value + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? step / 10 : step));
           }
         }} />
     </div>

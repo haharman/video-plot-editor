@@ -69,12 +69,18 @@ export const PlotSchema = z
     fps: z.number().positive().default(30),
     width: z.int().positive().default(1920),
     height: z.int().positive().default(1080),
+    /** How long the finished video may be, in seconds. 0 means no limit. */
+    minLength: time.default(0),
+    maxLength: time.default(0),
     bars: z.array(BarSchema).default([]),
     instructions: z.array(InstructionSchema).default([]),
     history: z.array(HistoryEntrySchema).default([]),
     renders: z.array(RenderSchema).default([]),
   })
   .superRefine((plot, ctx) => {
+    if (plot.maxLength > 0 && plot.minLength > plot.maxLength) {
+      ctx.addIssue({ code: 'custom', path: ['minLength'], message: 'minLength is above maxLength' });
+    }
     const barIds = new Set<string>();
     const instructionIds = new Set<string>();
     const checkInstructions = (list: Instruction[], path: (string | number)[]) => {

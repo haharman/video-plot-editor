@@ -10,13 +10,15 @@ const RULER = 24;
 const PAD = 10;
 const MAX_SCALE = 400;
 const SNAP_PIXELS = 8;
-const HOLD_MS = 2000;
+/** How long a lock has to be held to open. The stylesheet fills the bar in the same time. */
+export const HOLD_MS = 1000;
 /** Room for the horizontal scrollbar. */
 const SCROLLBAR = 12;
 const MIN_LANE = MIN_BAR_HEIGHT + LANE_GAP;
 export const TYPES: BarType[] = ['video', 'subtitle', 'audio', 'instruction'];
 
 type Grip = 'move' | 'start' | 'end' | 'in' | 'out';
+const CURSORS: Record<Grip, string> = { move: 'grabbing', start: 'ew-resize', end: 'ew-resize', in: 'col-resize', out: 'col-resize' };
 interface Drag {
   grip: Grip;
   bar: Bar;
@@ -58,6 +60,7 @@ export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
   const { editor, player, words } = useApp();
   const { selection, viewing } = useEditorState();
   const scroller = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [scale, setScale] = useState<number | null>(null);
@@ -79,6 +82,8 @@ export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
   // Lanes keep their height while dragging, or the bars would move under the pointer.
   const lanes = drag ? drag.lanes : laneCount(bars);
   const lane = laneHeight(size.height - RULER, lanes);
+  // Left to the browser, the scrollbar would flash while the height is dragged: the lanes follow one frame later.
+  const scrolls = RULER + MIN_LANE * (lanes + 1) > size.height;
   const width = Math.max(size.width, total * px + PAD * 2 + (scale === null ? 0 : size.width * 0.4));
 
   useLayoutEffect(() => {
@@ -193,7 +198,8 @@ export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
     const ids = kept && grip === 'move' ? selection : [bar.id];
     if (!kept) editor.select([bar.id]);
     if (viewing) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    // Not the bar itself: a bar turns into a pin and back while its length changes.
+    canvas.current!.setPointerCapture(e.pointerId);
     if (bar.locked) {
       setHolding(bar.id);
       const timer = window.setTimeout(() => {
@@ -309,9 +315,6 @@ export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
     ].filter(Boolean).join(' ');
   const handlers = (bar: Bar) => ({
     onPointerDown: (e: React.PointerEvent) => startDrag(e, bar),
-    onPointerMove: moveDrag,
-    onPointerUp: endDrag,
-    onLostPointerCapture: endDrag,
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
     onFocus: (e: React.FocusEvent) => { if (e.target.matches(':focus-visible') && !selection.includes(bar.id)) editor.select([bar.id]); },
   });
@@ -319,9 +322,9 @@ export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
 
   return (
     <section className="tl" aria-label={words.timeline}>
-      <div className={typeof height === 'number' ? 'scroller sized' : 'scroller'} ref={scroller} style={{ overflowX: scale === null ? 'hidden' : 'auto', height: height === 'auto' ? RULER + MIN_LANE * Math.max(3, lanes + 1) + SCROLLBAR : height ?? undefined }}
+      <div className={typeof height === 'number' ? 'scroller sized' : 'scroller'} ref={scroller} style={{ overflowX: scale === null ? 'hidden' : 'auto', overflowY: scrolls ? 'auto' : 'hidden', height: height === 'auto' ? RULER + MIN_LANE * Math.max(3, lanes + 1) + SCROLLBAR : height ?? undefined }}
         onScroll={(e) => setScreen(Math.floor(e.currentTarget.scrollLeft / Math.max(1, size.width)))}>
-        <div className="canvas" style={{ width, height: RULER + lane * (lanes + 1) }}
+        <div className="canvas" ref={canvas} style={{ width, height: RULER + lane * (lanes + 1), cursor: drag ? CURSORS[drag.grip] : undefined }}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             const { x, y } = local(e);
@@ -329,11 +332,13 @@ export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
             setMarquee({ x0: x, y0: y, x1: x, y1: y });
           }}
           onPointerMove={(e) => {
+            if (live.current || hold.current) return moveDrag(e);
             if (!marquee || !e.buttons) return;
             const { x, y } = local(e);
             setMarquee({ ...marquee, x1: x, y1: y });
           }}
-          onPointerUp={endMarquee}>
+          onPointerUp={() => (live.current || hold.current ? endDrag() : endMarquee())}
+          onLostPointerCapture={endDrag}>
           {lines.map((line) => <i key={line.t} className={line.thick ? 'line thick' : 'line'} style={{ left: line.x }} />)}
           <div className="ruler"
             onPointerDown={(e) => {
@@ -353,6 +358,7 @@ export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
           {points.map((bar) => (
             <div key={bar.id} className={`pin ${classes(bar)}`} style={{ left: PAD + bar.start * px, top: RULER, height: (bar.lane + 1) * lane - LANE_GAP / 2 }}>
               <button className="pin-label" style={{ height: lane - LANE_GAP }} {...handlers(bar)}>{barLabel(bar, words)}</button>
+              {!viewing && !bar.locked && <i className="grip" data-grip="end" {...handlers(bar)} />}
             </div>
           ))}
           {bars.filter((bar) => bar.duration > 0).map((bar) => {
