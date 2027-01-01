@@ -37,14 +37,14 @@ export function Versions({ onView }: { onView: (version: number | null) => void 
   const row = (version: number, note: string, target: number | null) => (
     <button key={version} className="row" role="menuitemradio" aria-checked={version === shown} onClick={() => { setOpen(false); onView(target); }}>
       <span className="tick">{version === shown && <Icon name="check" size={12} />}</span>
-      <span>V{version}{target !== null && <em> Preview</em>}</span>
+      <span>V{version}{target !== null && <em> View only</em>}</span>
       <small>{note}</small>
     </button>
   );
   return (
     <div className="versions" ref={root}>
       <button className={open ? 'version on' : 'version'} aria-haspopup="true" aria-expanded={open} title={words.chooseVersion} onClick={() => setOpen(!open)}>
-        V{shown}{viewing && <em> Preview</em>}<Icon name="down" size={10} />
+        V{shown}{viewing && <em> View only</em>}<Icon name="down" size={10} />
       </button>
       {open && (
         <div className="popover" role="menu" aria-label={words.chooseVersion}>

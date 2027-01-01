@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApp, useEditorState } from './context.ts';
 import { baseName, jsonName } from './filename.ts';
-import { AppIcon } from './icons.tsx';
+import { AppIcon, Icon } from './icons.tsx';
 import { Menus } from './Menus.tsx';
 import type { Settings } from './settings.ts';
 import { Versions } from './Versions.tsx';
@@ -29,11 +29,11 @@ export function Header({ settings, onSettings, onView, onRestore }: Props) {
       </div>
       <div className="side end">
       {viewing ? (
-        <button className="send" title={words.restoreHint(viewing.version, draft.version)} onClick={onRestore}>{words.restore}</button>
+        <button className="send" title={words.restoreHint(viewing.version, draft.version)} onClick={onRestore}><Icon name="rewind" size={13} />{words.restore}</button>
       ) : pending !== null ? (
         <div className="working"><span>{words.working(pending)}</span><button className="send quiet" onClick={() => void editor.recall()}>{words.recall}</button></div>
       ) : (
-        <button className="send" disabled={draft.bars.length + draft.instructions.length === 0} onClick={() => void editor.handOff()}>{words.send}</button>
+        <button className="send" disabled={draft.bars.length + draft.instructions.length === 0} onClick={() => void editor.handOff()}><Icon name="robot" size={14} />{words.send}</button>
       )}
       </div>
     </header>

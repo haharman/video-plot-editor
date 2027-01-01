@@ -10,6 +10,7 @@ const RULER = 24;
 const PAD = 10;
 const MAX_SCALE = 400;
 const SNAP_PIXELS = 8;
+const DOUBLE_CLICK_MS = 400;
 /** How long a lock has to be held to open. The stylesheet fills the bar in the same time. */
 export const HOLD_MS = 1000;
 /** Room for the horizontal scrollbar. */
@@ -70,6 +71,8 @@ export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
   const live = useRef<Drag | null>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
   const dismissed = useRef(false);
+  /** The last press on a bar, to notice a double click: with the pointer captured, the bar gets no such event. */
+  const pressed = useRef({ id: '', at: 0, x: 0, y: 0 });
   const [holding, setHolding] = useState<string | null>(null);
   const hold = useRef<{ timer: number; x: number; y: number } | null>(null);
   /** Which screenful is showing, so that only the lines near it are drawn. */
@@ -193,6 +196,9 @@ export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
       editor.select(selection.includes(bar.id) ? selection.filter((id) => id !== bar.id) : [...selection, bar.id]);
       return;
     }
+    const last = pressed.current;
+    pressed.current = { id: bar.id, at: e.timeStamp, x: e.clientX, y: e.clientY };
+    if (last.id === bar.id && e.timeStamp - last.at < DOUBLE_CLICK_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 5) player.seek(bar.start);
     const kept = selection.includes(bar.id);
     const grip = ((e.target as HTMLElement).closest<HTMLElement>('[data-grip]')?.dataset.grip ?? 'move') as Grip;
     const ids = kept && grip === 'move' ? selection : [bar.id];
@@ -229,6 +235,7 @@ export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
     if (!d.moved) {
       if (Math.hypot(dx, dy) < 4) return;
       d.moved = true;
+      pressed.current.id = '';
       setDrag(d);
     }
     const delta = dx / px;
