@@ -30,5 +30,9 @@ export const openQuestions = (plot: Plot): number => plot.questions.filter((ques
 
 export const isOffLength = ({ minLength, maxLength }: Plot, total: number): boolean => total > 0 && (total < minLength || (maxLength > 0 && total > maxLength));
 
+/** Everything a bar says, for where there is room for more than its first line. */
+export const barText = (bar: Bar, words: Words): string =>
+  (bar.type === 'instruction' ? bar.instructions.map((item) => item.text || item.again?.text || '').join('\n') : bar.text).trim().replace(/\n+/g, '\n') || barLabel(bar, words);
+
 export const barLabel = (bar: Bar, words: Words): string =>
   bar.text.trim().split('\n')[0] || bar.instructions[0]?.text || bar.history.at(-1)?.text || words.type[bar.type];

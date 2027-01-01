@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { gridFor, laneHeight, MAX_LINES, snapDelta, snapTargets, zoomAt } from '../src/core/view.ts';
+import { describe, expect, test } from 'vitest';
+import { fitLabel, gridFor, laneHeight, MAX_LINES, snapDelta, snapTargets, zoomAt } from '../src/core/view.ts';
 import { bars } from './helpers.ts';
 
 test('used lanes plus an empty one fill the height, down to the minimum', () => {
@@ -33,4 +33,26 @@ test('the grid follows the scale and never exceeds the line limit', () => {
     expect(seconds / thin).toBeLessThanOrEqual(MAX_LINES);
     expect(Number.isInteger(Math.round((thick / thin) * 1e6) / 1e6)).toBe(true);
   }
+});
+
+describe('text on a bar', () => {
+  const bar = (width: number, change: object = {}) => ({ width, height: 41, fadeIn: 0, fadeOut: 0, locked: false, ...change });
+  test('takes as few lines as it needs', () => {
+    expect(fitLabel('短い', bar(100)).lines).toBe(1);
+    expect(fitLabel('すこし長い言葉です', bar(100)).lines).toBe(2);
+    expect(fitLabel('題名\n中身の説明', bar(200)).lines).toBe(2);
+    expect(fitLabel('とても長い言葉なので三行でも足りません、そのときは省略します', bar(100)).lines).toBe(3);
+  });
+  test('a thin bar gets fewer lines, and a tiny one only its icon', () => {
+    expect(fitLabel('とても長い言葉なので三行でも足りません', bar(100, { height: 30 })).lines).toBe(2);
+    expect(fitLabel('言葉', bar(36)).lines).toBe(0);
+  });
+  test('keeps clear of the slanted corners, more so the higher the text reaches', () => {
+    const one = fitLabel('題名', bar(200, { fadeIn: 30 }));
+    const three = fitLabel('とても長い言葉なので三行でも足りません、そのときは省略します。まだまだ続く長い文章です', bar(200, { fadeIn: 30 }));
+    expect([one.lines, three.lines]).toEqual([1, 3]);
+    expect(three.left).toBeGreaterThan(one.left);
+    // With a fade this long, a third line would hold no more: two longer ones do.
+    expect(fitLabel('とても長い言葉なので三行でも足りません', bar(150, { fadeIn: 100 })).lines).toBe(2);
+  });
 });

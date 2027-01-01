@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PlotDiff } from '../core/diff.ts';
 import { roundTime, type Bar, type BarType, type Plot } from '../core/schema.ts';
 import { endOf, moveBars, overlappingSubtitles, POINT_SPAN, resizeBar, resizeBars, settleLanes, totalDuration } from '../core/timeline.ts';
-import { gridFor, LANE_GAP, laneCount, laneHeight, MIN_BAR_HEIGHT, scrollStep, snapDelta, snapTargets, zoomAt } from '../core/view.ts';
-import { barLabel, useApp, useEditorState } from './context.ts';
+import { fitLabel, gridFor, LANE_GAP, laneCount, laneHeight, MIN_BAR_HEIGHT, scrollStep, snapDelta, snapTargets, zoomAt } from '../core/view.ts';
+import { barLabel, barText, useApp, useEditorState } from './context.ts';
 import { Icon } from './icons.tsx';
 
 const RULER = 24;
@@ -379,14 +379,17 @@ export function Timeline({ plot, diff, onLanes, onCreate, onSelectBar }: Props) 
           ))}
           {bars.filter((bar) => bar.duration > 0).map((bar) => {
             const w = bar.duration * px - 2;
+            const text = barText(bar, words);
+            const [first, ...more] = text.split('\n');
+            const fit = fitLabel(text, { width: w, height: lane - LANE_GAP, fadeIn: bar.in.duration * px, fadeOut: bar.out.duration * px, locked: bar.locked });
             return (
               <button key={bar.id} className={`bar ${classes(bar)}`} {...handlers(bar)} title={overlapping.has(bar.id) ? words.overlap : bar.locked ? words.holdToUnlock : undefined}
                 style={{ left: PAD + bar.start * px, width: Math.max(4, w), top: RULER + bar.lane * lane + LANE_GAP / 2, height: lane - LANE_GAP, ...(w < 30 && { paddingInline: Math.max(0, (w - 12) / 2) }) }}>
                 {bar.in.duration > 0 && <i className="fin" style={{ width: bar.in.duration * px }} />}
                 {bar.out.duration > 0 && <i className="fout" style={{ width: bar.out.duration * px }} />}
-                <span className="label" style={{ paddingLeft: Math.min(bar.in.duration * px * 0.6, w / 3) }}>
+                <span className={fit.lines ? 'label' : 'label bare'} style={{ paddingLeft: fit.left, paddingRight: fit.right }}>
                   <Icon name={bar.type} size={12} />
-                  <span>{barLabel(bar, words)}</span>
+                  {fit.lines > 0 && <span className="words" style={{ WebkitLineClamp: fit.lines }}>{first}{more.length > 0 && <small>{`\n${more.join('\n')}`}</small>}</span>}
                   {overlapping.has(bar.id) && <Icon name="warning" />}
                 </span>
                 {bar.locked && <span className="locked-mark"><Icon name="lock" size={11} /></span>}

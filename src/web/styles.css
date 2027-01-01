@@ -72,7 +72,7 @@ header { position: relative; z-index: 15; display: grid; grid-template-columns: 
 .menu { position: relative; }
 .menu-name { height: 31px; padding: 0 9px; }
 .menu-name:hover, .menu-name.on { background: #5f5f5f; }
-.popover { position: absolute; top: 31px; left: 0; z-index: 20; width: max-content; min-width: 190px; max-width: 320px; max-height: calc(100vh - 44px); overflow: auto; background: var(--panel); border: 1px solid var(--raise); border-radius: 0 0 4px 4px; padding: 4px; box-shadow: 0 10px 30px rgb(0 0 0 / .45); white-space: normal; }
+.popover { position: absolute; top: 31px; left: 0; z-index: 20; width: max-content; min-width: 190px; max-width: 320px; max-height: calc(100vh - 44px); overflow: auto; background: var(--panel); border: 1px solid var(--raise); padding: 4px; box-shadow: 0 10px 30px rgb(0 0 0 / .45); white-space: normal; }
 .popover .row { display: flex; justify-content: space-between; gap: 24px; width: 100%; text-align: left; padding: 4px 6px; border-radius: 3px; }
 .popover .row:hover:enabled, .popover .row:focus-visible { background: var(--raise); outline: none; }
 kbd { font: inherit; color: var(--muted); }
@@ -245,7 +245,11 @@ h3 { font-size: 12px; font-weight: 600; padding-top: 4px; }
 .label { position: relative; display: flex; align-items: center; gap: 4px; height: 100%; overflow: hidden; pointer-events: none; }
 .bar.instruction .label, .pin.instruction .pin-label { font-style: italic; }
 .locked-mark { position: absolute; right: 3px; bottom: 2px; line-height: 0; pointer-events: none; }
-.label > span { overflow: hidden; text-overflow: ellipsis; }
+/* The icon stays beside the first line, and no line runs below it. */
+.label .ic { align-self: center; }
+.words { flex: 1; text-wrap: balance; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; line-height: 13px; white-space: pre-line; overflow-wrap: anywhere; }
+.words small { font-size: inherit; opacity: .72; }
+.bare { justify-content: center; }
 .fin, .fout { position: absolute; top: 0; bottom: 0; pointer-events: none; }
 .fin { left: 0; background: linear-gradient(to bottom right, var(--well) 50%, transparent 50.5%); }
 .fout { right: 0; background: linear-gradient(to bottom left, var(--well) 50%, transparent 50.5%); }

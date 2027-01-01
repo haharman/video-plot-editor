@@ -12,6 +12,48 @@ export const scrollStep = (deltaX: number, deltaY: number, shift: boolean): { x:
 export const LANE_GAP = 3;
 export const MIN_BAR_HEIGHT = 41;
 
+/** Text on a bar: the width of a full-width character, the height of a line, and what the icon and the padding take. */
+const CHAR = 12;
+export const LINE = 13;
+const ICON = 16;
+const PADDING = 12;
+const LOCK = 12;
+const MAX_LINES_ON_BAR = 3;
+
+const textWidth = (text: string) => [...text].reduce((sum, c) => sum + (c.codePointAt(0)! > 0x2e7f ? CHAR : CHAR * 0.56), 0);
+
+export interface LabelFit {
+  /** 0 when there is no room for a single character. */
+  lines: number;
+  left: number;
+  right: number;
+}
+
+/**
+ * How to set `text` on a bar: in as few lines as it needs, up to three. More lines reach further up into the
+ * slanted corners of a fade, so that they have to be shorter; when nothing fits all of it, the most text wins.
+ */
+export function fitLabel(text: string, bar: { width: number; height: number; fadeIn: number; fadeOut: number; locked: boolean }): LabelFit {
+  let best: LabelFit = { lines: 0, left: 0, right: 0 };
+  let most = 0;
+  const limit = Math.max(1, Math.min(MAX_LINES_ON_BAR, Math.floor((bar.height - 1) / LINE)));
+  for (let lines = 1; lines <= limit; lines++) {
+    // The share of a fade's width that is cut off at the height of the first line.
+    const cut = Math.min(1, 1 - (bar.height - lines * LINE) / 2 / bar.height);
+    const left = bar.fadeIn * cut;
+    const right = Math.max(bar.fadeOut * cut, lines > 1 && bar.locked ? LOCK : 0);
+    const perLine = Math.floor((bar.width - PADDING - ICON - left - right) / CHAR);
+    if (perLine < 1) continue;
+    const needed = text.split('\n').reduce((sum, part) => sum + Math.max(1, Math.ceil(textWidth(part) / (perLine * CHAR))), 0);
+    if (needed <= lines) return { lines, left, right };
+    if (perLine * lines > most) {
+      most = perLine * lines;
+      best = { lines, left, right };
+    }
+  }
+  return best;
+}
+
 export const laneCount = (bars: Bar[]): number => bars.reduce((max, bar) => Math.max(max, bar.lane + 1), 0);
 
 /** Lanes in use plus one empty lane fill the height exactly, until they would get too thin and scroll instead. */
