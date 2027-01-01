@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2b53"/><stop offset=".45" stop-color="#7a4b8c"/><stop offset=".7" stop-color="#e5806a"/><stop offset="1" stop-color="#f7c48a"/></linearGradient>
+    <radialGradient id="sun"><stop offset="0" stop-color="#fff1cf"/><stop offset=".25" stop-color="#ffd79a"/><stop offset="1" stop-color="#ffb070" stop-opacity="0"/></radialGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c96f6c"/><stop offset="1" stop-color="#1c2547"/></linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <circle cx="1080" cy="520" r="330" fill="url(#sun)"/><circle cx="1080" cy="520" r="58" fill="#fff3d6"/>
+  <path d="M0 560l190-150 130 90 210-190 250 230 170-90 220 110 180-70 250 110v300H0z" fill="#6b4379" opacity=".75"/>
+  <rect y="610" width="1600" height="290" fill="url(#sea)"/>
+  <path d="M1000 640h160v5h-160zM960 668h240v5H960zM1020 700h130v5h-130zM930 738h300v6H930zM1000 790h180v6h-180z" fill="#ffe2b0" opacity=".55"/>
+  <path d="M0 700q240-120 470-20t420 110 400-20 310 30v130H0z" fill="#1a1c3a"/>
+  <path d="M0 790q300-70 620 10t980-10v110H0z" fill="#0e1024"/>
+</svg>

@@ -1,0 +1,10 @@
+/* B: the light of the video spills over the whole window, seen through one thin pane. */
+.app { isolation: isolate; background: #0b0b12; --panel: transparent; --well: rgb(0 0 0 / .28); --off: rgb(0 0 0 / .14); --screen: transparent; }
+.app::before { content: ""; position: absolute; z-index: -1; inset: -80px; background: url(SCENE) center / cover; filter: blur(60px) saturate(1.25) brightness(.5); }
+header, .deck { background: rgb(0 0 0 / .16); border-color: rgb(255 255 255 / .09); }
+.stage { background: none; }
+.frame { width: min(100cqw - 24px, (100cqh - 24px) * var(--ratio)); border-radius: 12px; box-shadow: 0 0 60px rgb(0 0 0 / .35), 0 0 0 1px rgb(255 255 255 / .14); }
+.input { background: linear-gradient(120deg, rgb(255 255 255 / .1), rgb(255 255 255 / .03) 40%); }
+.tl { background: rgb(0 0 0 / .2); }
+.bar { opacity: .94; }
+.lock button { box-shadow: var(--edge-light); }

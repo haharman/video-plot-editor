@@ -1,0 +1,13 @@
+/* A: every panel is a sheet of glass afloat over slow-moving light. */
+.app { background: radial-gradient(60% 70% at 12% 8%, #2b3a63, transparent), radial-gradient(50% 60% at 88% 18%, #4d3560, transparent), radial-gradient(70% 70% at 70% 100%, #1f4650, transparent), radial-gradient(50% 60% at 15% 100%, #4a3530, transparent), #10121c; --panel: transparent; --well: rgb(0 0 0 / .24); --off: rgb(0 0 0 / .12); --screen: transparent; }
+header, .deck { background: none; border: 0; }
+.stage, .input, .tl { border-radius: 16px; }
+.stage { margin: 2px 4px 2px 8px; background: #000; box-shadow: 0 10px 30px rgb(0 0 0 / .4); }
+.frame { border-radius: 16px; }
+.beside > .input { margin: 2px 8px 2px 4px; border: 0; overflow: hidden; }
+.tl { margin: 0 8px 8px; border: 0; }
+.input, .tl, .transport, .adds { background: rgb(255 255 255 / .09); backdrop-filter: blur(30px) saturate(1.25); box-shadow: var(--edge-light), 0 10px 30px rgb(0 0 0 / .3); }
+.transport, .adds { border-radius: 99px; padding: 0 8px; margin: 1px 4px; }
+.adds { justify-self: end; }
+.lock button { box-shadow: var(--edge-light); }
+.bar { background-image: linear-gradient(rgb(255 255 255 / .16), transparent 60%); }
