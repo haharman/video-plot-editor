@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PlotDiff } from '../core/diff.ts';
 import { roundTime, type Bar, type BarType, type Plot } from '../core/schema.ts';
 import { endOf, moveBars, overlappingSubtitles, POINT_SPAN, resizeBar, settleLanes, totalDuration } from '../core/timeline.ts';
-import { gridFor, LANE_GAP, laneCount, laneHeight, MIN_BAR_HEIGHT, snapDelta, snapTargets, zoomAt } from '../core/view.ts';
+import { gridFor, LANE_GAP, laneCount, laneHeight, MIN_BAR_HEIGHT, scrollStep, snapDelta, snapTargets, zoomAt } from '../core/view.ts';
 import { barLabel, useApp, useEditorState } from './context.ts';
 import { Icon } from './icons.tsx';
 
@@ -14,7 +14,7 @@ const HOLD_MS = 2000;
 /** Room for the horizontal scrollbar. */
 const SCROLLBAR = 12;
 const MIN_LANE = MIN_BAR_HEIGHT + LANE_GAP;
-export const TYPES: BarType[] = ['video', 'subtitle', 'instruction'];
+export const TYPES: BarType[] = ['video', 'subtitle', 'audio', 'instruction'];
 
 type Grip = 'move' | 'start' | 'end' | 'in' | 'out';
 interface Drag {
@@ -103,26 +103,24 @@ export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
     if (!element) return;
     const onWheel = (e: WheelEvent) => {
       const unit = e.deltaMode === 1 ? 30 : 1;
-      const amount = (Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * unit;
       // A pinch on a trackpad arrives as a wheel event with ctrlKey set.
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
+        const amount = e.deltaY * unit;
         const factor = Math.exp(-Math.max(-150, Math.min(150, amount)) * (Math.abs(amount) < 50 ? 0.01 : 0.002));
         const pointer = e.clientX - element.getBoundingClientRect().left - PAD;
         const next = zoomAt({ scale: zoomState.current.px, scroll: scrollTo.current ?? element.scrollLeft }, factor, pointer, zoomState.current.fit / 2, MAX_SCALE);
         zoomState.current.px = next.scale;
         scrollTo.current = next.scroll;
         setScale(next.scale);
-      } else if (e.shiftKey) {
-        e.preventDefault();
-        element.scrollLeft += amount;
-      } else if (element.scrollHeight <= element.clientHeight) {
-        e.preventDefault();
-      } else if (e.deltaX !== 0) {
-        // Without Shift only the vertical part of a trackpad swipe counts.
-        e.preventDefault();
-        element.scrollTop += e.deltaY * unit;
+        return;
       }
+      const step = scrollStep(e.deltaX, e.deltaY, e.shiftKey);
+      // A plain vertical scroll stays with the browser, unless there is nothing to scroll.
+      if (step.x === 0 && e.deltaX === 0 && !e.shiftKey && element.scrollHeight > element.clientHeight) return;
+      e.preventDefault();
+      element.scrollLeft += step.x * unit;
+      element.scrollTop += step.y * unit;
     };
     element.addEventListener('wheel', onWheel, { passive: false });
     return () => element.removeEventListener('wheel', onWheel);
@@ -397,7 +395,7 @@ export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
         <div className="add-menu" role="menu" style={{ left: `clamp(8px, ${spot.left}px, calc(100% - 200px))`, top: `min(${spot.top + 8}px, calc(100% - 36px))` }}>
           {TYPES.map((type) => (
             <button key={type} role="menuitem" aria-label={words.add[type]} onClick={() => { setSpot(null); onCreate(type, spot.start, spot.lane); }}>
-              <Icon name={type} size={16} />{words.type[type]}
+              <i className={`kind ${type}`}><Icon name={type} size={16} /></i>{words.type[type]}
             </button>
           ))}
         </div>

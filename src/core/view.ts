@@ -2,6 +2,13 @@ import type { Bar } from './schema.ts';
 import { endOf } from './timeline.ts';
 
 /** Space between two lanes, and the thinnest a bar may get, in pixels. */
+/** How far a wheel or trackpad movement scrolls. One direction at a time, so that a swipe does not drift. */
+export const scrollStep = (deltaX: number, deltaY: number, shift: boolean): { x: number; y: number } => {
+  const sideways = Math.abs(deltaX) > Math.abs(deltaY);
+  if (shift) return { x: sideways ? deltaX : deltaY, y: 0 };
+  return sideways ? { x: deltaX, y: 0 } : { x: 0, y: deltaY };
+};
+
 export const LANE_GAP = 3;
 export const MIN_BAR_HEIGHT = 41;
 

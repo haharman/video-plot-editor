@@ -12,7 +12,7 @@ import { Inspector } from './Inspector.tsx';
 import { RATES, type Player } from './player.ts';
 import { Preview } from './Preview.tsx';
 import { Report } from './Report.tsx';
-import { textOn, useSettings, type Settings } from './settings.ts';
+import { colorVars, useSettings, type Settings } from './settings.ts';
 import { Timeline } from './Timeline.tsx';
 
 export function App({ editor, player }: { editor: Editor; player: Player }) {
@@ -135,8 +135,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
 
   if (!ready) return <p className="loading">{error}</p>;
   const style = {
-    '--change': settings.changeColor, '--on-change': textOn(settings.changeColor),
-    '--lock': settings.lockColor, '--on-lock': textOn(settings.lockColor),
+    ...colorVars(settings.colors),
     '--ratio': plot.width / plot.height, '--top': settings.top,
     '--left': settings.left === null ? 'clamp(40vw, (100vh - 32px) * var(--top) * var(--ratio), 72vw)' : `${settings.left * 100}vw`,
     '--preview': settings.preview === null ? '45vh' : `${settings.preview}px`,

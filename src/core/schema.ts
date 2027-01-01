@@ -29,9 +29,9 @@ export const FadeSchema = z.strictObject({
 
 export const BarSchema = z.strictObject({
   id,
-  type: z.enum(['video', 'subtitle', 'instruction']),
+  type: z.enum(['video', 'subtitle', 'audio', 'instruction']),
   name: z.string().default(''),
-  /** video: what the shot shows. subtitle: the words on screen. instruction: unused. */
+  /** video: what the shot shows. subtitle: the words on screen. audio: what is heard. instruction: unused. */
   text: z.string().default(''),
   start: time,
   /** 0 makes the bar a point in time. */

@@ -68,7 +68,7 @@ export function Report({ onShow }: { onShow: (bar: Bar | undefined) => void }) {
                 {marks.map((t) => <i key={t} className="mark" style={{ left: at(t) }} />)}
                 {row.spans.map((span) => (['before', 'after'] as const).map((side) => {
                   const bar = span[side];
-                  return bar && <i key={`${bar.id}${side}`} className={side} style={{ left: at(bar.start), width: at(endOf(bar) - bar.start) }} />;
+                  return bar && <i key={`${bar.id}${side}`} className={`${side} ${bar.type}`} style={{ left: at(bar.start), width: at(endOf(bar) - bar.start) }} />;
                 }))}
               </div>
             </button>

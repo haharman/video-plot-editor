@@ -1,6 +1,7 @@
 const PATHS = {
   video: 'M1.5 3h11v8h-11zM5.5 5.2v3.6L8.8 7z',
-  subtitle: 'M1.5 3h11v8h-11zM3.5 8.8h7M5 6.6h4',
+  subtitle: 'M2.5 4.300V2.500h9v1.800M7 2.500v9M5.300 11.500h3.400',
+  audio: 'M1.800 6v2M4.400 4v6M7 2v10M9.600 4.500v5M12.200 6v2',
   instruction: 'M2 12l.7-2.9L9.6 2.2l2.2 2.2-6.9 6.9z',
   lock: 'M3 6.5h8V12H3zM4.8 6.5V4.4a2.2 2.2 0 014.4 0v2.1',
   unlock: 'M3 6.5h8V12H3zM4.8 6.5V4.4a2.2 2.2 0 014.2-.9',

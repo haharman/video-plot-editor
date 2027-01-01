@@ -49,6 +49,15 @@ test('ignores lanes and locks, and lists instruction bars only as instructions',
   expect(diff.instructions).toMatchObject([{ scope: 'range', instruction: { id: 'i3' } }]);
 });
 
+test('reports sound bars like any other content', () => {
+  const base = v2();
+  const sound = plot({ bars: [{ id: 's', type: 'audio', name: 'Coin sound', text: 'Short and bright', start: 6, duration: 1 }] }).bars;
+  const diff = diffPlots(base, { ...base, version: 3, bars: [...base.bars, ...sound] });
+  expect(diff.added.map((bar) => bar.id)).toEqual(['s']);
+  expect(formatDiff(diff)).toContain('s audio "Coin sound": added');
+  expect(formatDiff(diff, 'ja')).toContain('s 音 "Coin sound": 追加');
+});
+
 test('formats a work order', () => {
   const base = v2();
   const target = plot({

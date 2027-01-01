@@ -22,9 +22,12 @@ export function Header({ settings, onSettings, onView, onRestore }: Props) {
 
   return (
     <header>
-      <img className="app-icon" src={icon} alt="" />
+      <div className="side">
+        <img className="app-icon" src={icon} alt="" />
+        <Menus settings={settings} onSettings={onSettings} />
+      </div>
       <FileName />
-      <Menus settings={settings} onSettings={onSettings} />
+      <div className="side end">
       <div className="seg versions">
         {older.length > 0 && (
           <select aria-label={words.older} className={viewing && older.includes(viewing.version) ? 'on' : ''}
@@ -47,6 +50,7 @@ export function Header({ settings, onSettings, onView, onRestore }: Props) {
       ) : (
         <button className="send" disabled={draft.bars.length + draft.instructions.length === 0} onClick={() => void editor.handOff()}>{words.send}</button>
       )}
+      </div>
     </header>
   );
 }

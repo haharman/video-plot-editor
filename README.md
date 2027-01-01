@@ -4,14 +4,14 @@
 
 Let an AI draft a video plot, adjust it yourself on a timeline, and have the AI rework only what you changed.
 
-![The editor: preview, timeline and input panel. Only what changed since the last video is coloured.](docs/editor.jpg)
+![The editor: preview, timeline and input panel. Each kind of bar has its colour: lighter where it changed since the last video, darker where it is locked.](docs/editor.jpg)
 
 > **Work in progress.** The editor and the `plot` command work. Still to come: a Claude Code skill that runs the loop for you, an online demo, and a sample video made with this tool.
 
 ## The loop
 
 1. The AI writes a draft plot as JSON.
-2. You adjust timing, subtitles and instructions on a timeline.
+2. You adjust timing, subtitles, sound and instructions on a timeline.
 3. You hand the version over. The AI reads only the diff and your instructions, then renders a video.
 4. You compare the video with your plot, and go again.
 

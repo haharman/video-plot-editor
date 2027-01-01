@@ -130,7 +130,7 @@ const WORDS = {
   en: {
     first: 'first version: nothing to compare with, read the whole plot',
     changes: 'Changes', instructions: 'Instructions', none: 'none',
-    video: 'video', subtitle: 'subtitle', instruction: 'instruction',
+    video: 'video', subtitle: 'subtitle', audio: 'audio', instruction: 'instruction',
     added: 'added', removed: 'removed', global: 'whole video', blocked: 'blocked in',
     unchanged: (n: number) => `Unchanged: ${n} bar(s)`,
     locked: 'Locked (do not change)',
@@ -140,7 +140,7 @@ const WORDS = {
   ja: {
     first: '最初の版: 比較対象なし。プロット全体を読むこと',
     changes: '変更', instructions: '指示', none: 'なし',
-    video: '映像', subtitle: '字幕', instruction: '指示',
+    video: '映像', subtitle: '字幕', audio: '音', instruction: '指示',
     added: '追加', removed: '削除', global: '全体', blocked: '対応不可',
     unchanged: (n: number) => `変更なし: ${n}本`,
     locked: '確定済み（変更禁止）',

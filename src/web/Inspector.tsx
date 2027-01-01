@@ -57,13 +57,13 @@ function BarForm({ bar, disabled }: { bar: Bar; disabled: boolean }) {
           <textarea className="field" rows={1} disabled={disabled} value={bar.text} onChange={(e) => edit((b) => ({ ...b, text: e.target.value }), 'text')} />
         </label>
       )}
-      {bar.type === 'video' && (
+      {(bar.type === 'video' || bar.type === 'audio') && (
         <>
           <label className="line-field"><span>{words.name}</span>
             <input className="field" disabled={disabled} value={bar.name} onChange={(e) => edit((b) => ({ ...b, name: e.target.value }), 'name')} />
           </label>
           <label className="line-field"><span>{words.content}</span>
-            <textarea className="field" rows={1} placeholder={words.memo} disabled={disabled} value={bar.text} onChange={(e) => edit((b) => ({ ...b, text: e.target.value }), 'memo')} />
+            <textarea className="field" rows={1} placeholder={bar.type === 'audio' ? words.audioMemo : words.memo} disabled={disabled} value={bar.text} onChange={(e) => edit((b) => ({ ...b, text: e.target.value }), 'memo')} />
           </label>
         </>
       )}
@@ -199,7 +199,7 @@ function Instructions({ owner, instructions, history, disabled }: InstructionsPr
             add();
           }} />
       )}
-      {history.length > 0 && <h3>{words.done}</h3>}
+      {history.length > 0 && <h3 className="handled">{words.done}</h3>}
       {[...history].reverse().map((entry) => (
         <div className="item past" key={`${entry.id}:${entry.version}`}>
           <Icon name={entry.kind === 'proposal' ? 'instruction' : 'check'} />

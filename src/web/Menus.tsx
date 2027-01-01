@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PlotSchema } from '../core/schema.ts';
 import { useApp, useEditorState } from './context.ts';
 import { baseName, downloadName } from './filename.ts';
-import { SWATCHES, type Settings } from './settings.ts';
+import { swatches, type Colors, type Settings } from './settings.ts';
 
 type Name = 'file' | 'edit' | 'view' | 'help';
 /** In order, with the key that opens each one together with Alt. */
@@ -93,6 +93,7 @@ export function Menus({ settings, onSettings }: Props) {
     URL.revokeObjectURL(url);
   }
 
+  const paint = (key: keyof Colors, color: string) => onSettings({ colors: { ...settings.colors, [key]: color } });
   const item = (label: string, run: () => void, { off = false, keys = '' } = {}) => (
     <button className="row" role="menuitem" disabled={off} onClick={() => { setOpen(null); run(); }}><span>{label}</span>{keys && <kbd>{keys}</kbd>}</button>
   );
@@ -117,13 +118,13 @@ export function Menus({ settings, onSettings }: Props) {
       <>
         {item(words.showChanges, () => void editor.openReport(), { off: !base })}
         <hr />
-        {(['changeColor', 'lockColor'] as const).map((key) => (
-          <div key={key} className="colors" role="group" aria-label={words[key]}>
-            <span>{words[key]}</span>
-            {SWATCHES.map((color) => (
-              <button key={color} className="swatch" style={{ background: color }} aria-label={color} aria-pressed={settings[key] === color} onClick={() => onSettings({ [key]: color })} />
+        {(Object.keys(words.colors) as (keyof Colors)[]).map((key) => (
+          <div key={key} className="colors" role="group" aria-label={words.colors[key]}>
+            <span>{words.colors[key]}</span>
+            {swatches(key).map((color) => (
+              <button key={color} className="swatch" style={{ background: color }} aria-label={color} aria-pressed={settings.colors[key] === color} onClick={() => paint(key, color)} />
             ))}
-            <input type="color" aria-label={words.otherColor} title={words.otherColor} value={settings[key]} onChange={(e) => onSettings({ [key]: e.target.value })} />
+            <input type="color" aria-label={words.otherColor} title={words.otherColor} value={settings.colors[key]} onChange={(e) => paint(key, e.target.value)} />
           </div>
         ))}
         <div className="colors"><span>{words.language}</span>

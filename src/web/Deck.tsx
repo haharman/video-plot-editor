@@ -26,7 +26,7 @@ export function Deck({ onAdd }: { onAdd: (type: BarType) => void }) {
       <div className="adds">
         {TYPES.map((type) => (
           <button key={type} className="tool add" title={words.add[type]} aria-label={words.add[type]} disabled={viewing !== null} onClick={() => onAdd(type)}>
-            <Icon name="plus" size={9} /><Icon name={type} size={14} /><span>{words.type[type]}</span>
+            <Icon name="plus" size={9} /><i className={`kind ${type}`}><Icon name={type} size={14} /></i><span>{words.type[type]}</span>
           </button>
         ))}
       </div>
