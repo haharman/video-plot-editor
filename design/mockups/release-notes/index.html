@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>リリースノートの案</title>
+<style>
+:root { color-scheme: dark; --screen: #191919; --well: #232323; --panel: #2f2f2f; --line: #393939; --raise: #454545; --edge: #5a5a5a; --text: #f0f0f0; --muted: #b4b4b4; --accent: #bebebe; --video: #88b5e9; --subtitle: #c5a1e9; --instruction: #e9b66f; --bad: #ffb4a6; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #111; color: var(--text); font: 12px/1.4 "Segoe UI", "Yu Gothic UI", "Hiragino Sans", sans-serif; font-variant-numeric: tabular-nums; }
+section { width: 760px; padding: 34px 40px; }
+.panel { width: 680px; padding: 10px 12px 12px; background: var(--panel); border: 1px solid var(--edge); border-radius: 4px; box-shadow: 0 12px 40px rgb(0 0 0 / .6); }
+.head { display: flex; align-items: center; gap: 8px; }
+h2 { font-size: 14px; font-weight: 600; }
+.x { margin-left: auto; color: var(--muted); font-size: 14px; }
+.m { color: var(--muted); }
+h3 { margin: 12px 0 4px; font-size: 12px; font-weight: 600; }
+h3 b { font-weight: 400; color: var(--muted); margin-left: 4px; }
+button { font: inherit; color: var(--text); border: 0; border-radius: 3px; background: var(--raise); padding: 3px 9px; white-space: nowrap; }
+button.main { background: var(--accent); color: #1b1b1b; font-weight: 600; }
+.v { color: var(--video); } .s { color: var(--subtitle); } .i { color: var(--instruction); } .bad { color: var(--bad); }
+svg { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; vertical-align: -2px; }
+
+/* A */
+.a li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 7px; align-items: start; padding: 6px 4px; border-top: 1px solid var(--line); list-style: none; }
+.a ul { padding: 0; }
+.a li svg { margin-top: 2px; }
+.a small { display: block; font-size: 11px; color: var(--muted); }
+.a .t { color: var(--muted); }
+
+/* B */
+.b .map { position: relative; margin: 10px 0 4px; padding: 16px 0 0 34px; }
+.b .row { position: relative; height: 24px; margin-bottom: 5px; background: var(--well); border-radius: 3px; }
+.b .row > span { position: absolute; left: -34px; top: 4px; color: var(--muted); }
+.b .row i { position: absolute; top: 3px; bottom: 3px; border-radius: 3px; background: #404040; font-style: normal; font-size: 10px; display: grid; place-items: center; }
+.b .row .hit { color: #1b1b1b; font-weight: 700; }
+.b .old .hit { background: none !important; box-shadow: inset 0 0 0 1px var(--c); color: var(--c); }
+.b .tick { position: absolute; top: 0; font-size: 10px; color: var(--muted); transform: translateX(-50%); }
+.b ol { padding: 0; }
+.b li { display: grid; grid-template-columns: 18px 150px minmax(0, 1fr); gap: 8px; align-items: start; padding: 6px 4px; border-top: 1px solid var(--line); list-style: none; }
+.n { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #1b1b1b; }
+.b small { display: block; font-size: 11px; color: var(--muted); }
+
+/* C */
+.c .stage { display: grid; grid-template-columns: 372px minmax(0, 1fr); gap: 14px; margin-top: 8px; }
+.c .shot { position: relative; aspect-ratio: 16 / 9; background: var(--screen); display: grid; place-items: center; text-align: center; font-size: 19px; font-weight: 700; }
+.c .shot small { display: block; font-size: 10px; font-weight: 400; color: var(--muted); }
+.c .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--raise); } .c .bar i { display: block; width: 46%; height: 100%; background: var(--accent); }
+.c .swap { position: absolute; top: 6px; left: 6px; display: flex; background: rgb(0 0 0 / .6); border-radius: 3px; font-size: 11px; font-weight: 400; } .c .swap span { padding: 2px 8px; color: var(--muted); } .c .swap .on { background: var(--raise); color: var(--text); border-radius: 3px; }
+.c dl { display: grid; gap: 9px; } .c dt { color: var(--muted); font-size: 11px; } .c dd { margin: 0; }
+.c .foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.dots { display: flex; gap: 5px; margin: 0 auto; } .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--raise); } .dots .on { background: var(--accent); } .dots .ok { background: none; box-shadow: inset 0 0 0 1.5px var(--accent); }
+</style>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="video" viewBox="0 0 14 14"><path d="M1.5 3h11v8h-11zM5.5 5.2v3.6L8.8 7z"/></symbol>
+  <symbol id="sub" viewBox="0 0 14 14"><path d="M2.5 4.3V2.5h9v1.8M7 2.5v9M5.3 11.5h3.4"/></symbol>
+  <symbol id="ins" viewBox="0 0 14 14"><path d="M2 12l.7-2.9L9.6 2.2l2.2 2.2-6.9 6.9z"/></symbol>
+  <symbol id="ok" viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7"/></symbol>
+  <symbol id="warn" viewBox="0 0 14 14"><path d="M7 2.3l5.2 9.2H1.800zM7 6v2.500M7 9.900v.1"/></symbol>
+  <symbol id="bell" viewBox="0 0 14 14"><path d="M3 10V6.500a4 4 0 018 0V10l1 1H2zM5.800 12.500h2.400"/></symbol>
+</defs></svg>
+
+<section id="a">
+  <div class="panel a">
+    <div class="head"><h2>V6が届きました</h2><span class="m">3件の指示のうち2件に対応</span><span class="x">×</span></div>
+    <h3>指示への返事</h3>
+    <ul>
+      <li><svg class="bad"><use href="#warn"/></svg><div>BGMをピアノに変える<small class="bad">できませんでした：素材が見つかりません</small></div><button>もう一度</button></li>
+      <li><svg><use href="#ok"/></svg><div>最後の0.5秒は止めて、一拍おく<small>最後のコマを止めて、1秒長くしました</small></div><span class="t">21.9</span></li>
+      <li><svg><use href="#ok"/></svg><div>もう少し暗い色で<small>背景を2段階暗くしました</small></div><span class="t">14.2</span></li>
+    </ul>
+    <h3>ほかに変わったところ</h3>
+    <ul>
+      <li><svg class="v"><use href="#video"/></svg><div>「ロゴとURL」が1秒遅く始まります<small>「タイムラインで直す」が長くなったため</small></div><span class="t">28.0</span></li>
+    </ul>
+    <h3>AIからの質問 <b>1件</b></h3>
+    <ul><li><svg><use href="#bell"/></svg><div>録画はどちらを使いますか？<small>今は rec_01.mp4 で作っています</small></div><button>答える</button></li></ul>
+  </div>
+</section>
+
+<section id="b">
+  <div class="panel b">
+    <div class="head"><h2>V5 → V6</h2><span class="m">変わったのは3か所</span><span class="x">×</span></div>
+    <div class="map">
+      <span class="tick" style="left:34px">0</span><span class="tick" style="left:calc(34px + (100% - 34px) * .29)">10</span><span class="tick" style="left:calc(34px + (100% - 34px) * .58)">20</span><span class="tick" style="left:calc(34px + (100% - 34px) * .87)">30</span>
+      <div class="row old"><span>V5</span><i style="left:0;width:11%"></i><i style="left:12%;width:17%"></i><i style="left:30%;width:10%"></i><i class="hit" style="--c:var(--video);left:41%;width:11%">1</i><i style="left:53%;width:9%"></i><i class="hit" style="--c:var(--video);left:63%;width:15%">2</i><i class="hit" style="--c:var(--video);left:78.500%;width:12%">3</i></div>
+      <div class="row"><span>V6</span><i style="left:0;width:11%"></i><i style="left:12%;width:17%"></i><i style="left:30%;width:10%"></i><i class="hit" style="background:var(--video);left:41%;width:11%">1</i><i style="left:53%;width:9%"></i><i class="hit" style="background:var(--video);left:63%;width:18%">2</i><i class="hit" style="background:var(--video);left:81.500%;width:12%">3</i></div>
+    </div>
+    <ol>
+      <li><span class="n" style="background:var(--video)">1</span><span class="v"><svg><use href="#video"/></svg> AIに渡す</span><div>色が暗くなった<small>指示「もう少し暗い色で」</small></div></li>
+      <li><span class="n" style="background:var(--video)">2</span><span class="v"><svg><use href="#video"/></svg> タイムラインで直す</span><div>1秒長くなった（9秒 → 10秒）<small>指示「最後の0.5秒は止めて、一拍おく」</small></div></li>
+      <li><span class="n" style="background:var(--video)">3</span><span class="v"><svg><use href="#video"/></svg> ロゴとURL</span><div>1秒遅く始まる（27秒 → 28秒）</div></li>
+      <li><svg class="bad" style="margin:2px"><use href="#warn"/></svg><span>全体</span><div class="bad">「BGMをピアノに変える」はできませんでした<small>素材が見つかりません</small></div></li>
+    </ol>
+  </div>
+</section>
+
+<section id="c">
+  <div class="panel c">
+    <div class="head"><h2>V6を確認</h2><span class="m">2 / 4</span><span class="x">×</span></div>
+    <div class="stage">
+      <div class="shot"><div class="swap"><span>V5</span><span class="on">V6</span></div><div>タイムラインで直す<small>21.9秒から、この場面だけを繰り返し再生</small></div><div class="bar"><i></i></div></div>
+      <dl>
+        <div><dt>場面</dt><dd class="v"><svg><use href="#video"/></svg> タイムラインで直す</dd></div>
+        <div><dt>あなたの指示</dt><dd>最後の0.5秒は止めて、一拍おく</dd></div>
+        <div><dt>AIがしたこと</dt><dd>最後のコマを止めて、1秒長くしました</dd></div>
+        <div><dt>長さ</dt><dd>9秒 → 10秒</dd></div>
+      </dl>
+    </div>
+    <div class="foot"><button>← 前へ</button><div class="dots"><i class="ok"></i><i class="on"></i><i></i><i></i></div><button>もう一度頼む</button><button class="main">OK、次へ →</button></div>
+  </div>
+</section>
+</html>

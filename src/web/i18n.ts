@@ -31,11 +31,11 @@ const ja = {
   } as Record<string, string>,
   ratio: '比率', freeRatio: '自由', noLimit: '指定なし',
   offLength: (min: number, max: number) => `指定の長さ（${min || ''}〜${max || ''}秒）から外れています`,
-  colors: { video: '映像の色', subtitle: '字幕の色', audio: '音の色', instruction: '指示の色' }, otherColor: '他の色', language: '言語', save: '保存', autosave: '自動保存', unsaved: '未保存の変更があります', importJson: '読み込み…', exportJson: '書き出し',
+  colors: { video: '映像の色', subtitle: '字幕の色', audio: '音の色', instruction: '指示の色' }, otherColor: '他の色', language: '言語', theme: 'テーマ', addHint: '長押しすると、離すまで再生した範囲に追加', save: '保存', autosave: '自動保存', unsaved: '未保存の変更があります', importJson: '読み込み…', exportJson: '書き出し',
   badFile: 'このJSONは読み込めません', dismiss: '閉じる', shortcuts: '操作',
   keys: [
     ['Space', '再生・停止'], ['Tab', '仮画面と動画の切り替え'], ['← →', '選んだバーを0.1秒動かす'], [', .', '1コマ移動'], ['[ ]', '再生速度'],
-    ['Shift+ドラッグ', '後ろのバーも一緒に動かす'], ['Alt+ドラッグ', '吸着しない'], ['Ctrl+クリック', '複数選択'], ['端をドラッグ', '選んだバーをその場で伸縮'], ['Ctrl+端をドラッグ', '選んだバー全体の縮尺を変える'], ['ダブルクリック', 'バーの始まりへ再生位置を移動'], ['長押し', 'ロックを解除'], ['Ctrl+スクロール、ピンチ', '縮尺を変える'], ['Shift+スクロール、横スワイプ', '横に動かす'], ['Ctrl+S', '保存'], ['Ctrl+Z / Ctrl+Y', '元に戻す・やり直す'], ['Backspace', '削除'],
+    ['Shift+ドラッグ', '後ろのバーも一緒に動かす'], ['Alt+ドラッグ', '吸着しない'], ['Ctrl+クリック', '複数選択'], ['端をドラッグ', '選んだバーをその場で伸縮'], ['Ctrl+端をドラッグ', '選んだバー全体の縮尺を変える'], ['ダブルクリック', 'バーの始まりへ再生位置を移動'], ['長押し', 'ロックを解除'], ['Ctrl+スクロール、ピンチ', '縮尺を変える'], ['Shift+スクロール、横スワイプ', '横に動かす'], ['追加ボタンを長押し', '再生した範囲に追加'], ['Ctrl+S', '保存'], ['Ctrl+Z / Ctrl+Y', '元に戻す・やり直す'], ['Backspace', '削除'],
   ],
 };
 export type Words = typeof ja;
@@ -73,11 +73,11 @@ const en: Words = {
   },
   ratio: 'Shape', freeRatio: 'Free', noLimit: 'Any',
   offLength: (min, max) => `Outside the required length (${min || 0} to ${max || 'any'} s)`,
-  colors: { video: 'Video colour', subtitle: 'Subtitle colour', audio: 'Sound colour', instruction: 'Instruction colour' }, otherColor: 'Other colour', language: 'Language', save: 'Save', autosave: 'Autosave', unsaved: 'There are unsaved changes', importJson: 'Import…', exportJson: 'Export',
+  colors: { video: 'Video colour', subtitle: 'Subtitle colour', audio: 'Sound colour', instruction: 'Instruction colour' }, otherColor: 'Other colour', language: 'Language', theme: 'Theme', addHint: 'Hold to play, and add what was played as a range', save: 'Save', autosave: 'Autosave', unsaved: 'There are unsaved changes', importJson: 'Import…', exportJson: 'Export',
   badFile: 'This JSON cannot be imported', dismiss: 'Dismiss', shortcuts: 'Controls',
   keys: [
     ['Space', 'Play or pause'], ['Tab', 'Switch between preview and video'], ['← →', 'Nudge selected bars by 0.1 s'], [', .', 'Step one frame'], ['[ ]', 'Playback speed'],
-    ['Shift+drag', 'Move everything after it too'], ['Alt+drag', 'Do not snap'], ['Ctrl+click', 'Select several'], ['Drag an edge', 'Resize the selected bars in place'], ['Ctrl+drag an edge', 'Scale the selection as a whole'], ['Double click', 'Go to the start of a bar'], ['Long press', 'Unlock a bar'], ['Ctrl+scroll, pinch', 'Zoom the timeline'], ['Shift+scroll, sideways swipe', 'Scroll sideways'], ['Ctrl+S', 'Save'], ['Ctrl+Z / Ctrl+Y', 'Undo and redo'], ['Backspace', 'Delete'],
+    ['Shift+drag', 'Move everything after it too'], ['Alt+drag', 'Do not snap'], ['Ctrl+click', 'Select several'], ['Drag an edge', 'Resize the selected bars in place'], ['Ctrl+drag an edge', 'Scale the selection as a whole'], ['Double click', 'Go to the start of a bar'], ['Long press', 'Unlock a bar'], ['Ctrl+scroll, pinch', 'Zoom the timeline'], ['Shift+scroll, sideways swipe', 'Scroll sideways'], ['Hold an add button', 'Add what is played meanwhile'], ['Ctrl+S', 'Save'], ['Ctrl+Z / Ctrl+Y', 'Undo and redo'], ['Backspace', 'Delete'],
   ],
 };
 

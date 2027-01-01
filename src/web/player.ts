@@ -13,6 +13,8 @@ export class Player {
   playing = false;
   rate = 1;
   duration = 0;
+  /** Set while a range is being marked: playback goes on past the end. */
+  openEnded = false;
   private media: Media | null = null;
   private frame = 0;
   private last = 0;
@@ -32,8 +34,10 @@ export class Player {
   toggle = (): void => (this.playing ? this.pause() : this.play());
 
   play(): void {
-    if (this.duration === 0) return;
-    if (this.time >= this.duration - 0.01) this.seek(0);
+    if (!this.openEnded) {
+      if (this.duration === 0) return;
+      if (this.time >= this.duration - 0.01) this.seek(0);
+    }
     this.playing = true;
     this.last = performance.now();
     this.startMedia();
@@ -44,7 +48,7 @@ export class Player {
 
   pause(): void {
     // Frames can be far apart; stop where the video really is.
-    if (this.playing && this.media) this.time = Math.min(this.duration, this.media.toTimeline(this.media.element.currentTime));
+    if (this.playing && this.media && !this.pastMedia()) this.time = Math.min(this.limit, this.media.toTimeline(this.media.element.currentTime));
     this.playing = false;
     cancelAnimationFrame(this.frame);
     this.media?.element.pause();
@@ -59,7 +63,23 @@ export class Player {
 
   setDuration(duration: number): void {
     this.duration = duration;
-    if (this.time > duration) this.seek(duration);
+    if (this.time > duration && !this.openEnded) this.seek(duration);
+  }
+
+  /** Ends the marking of a range. Playback goes on only if it was running before and something is left to play. */
+  closeEnd(keepPlaying: boolean): void {
+    const past = this.time >= this.duration;
+    if (!keepPlaying || past) this.pause();
+    this.openEnded = false;
+  }
+
+  private get limit(): number {
+    return this.openEnded ? Infinity : this.duration;
+  }
+
+  /** The video is over, but a range is still being marked: the clock takes over. */
+  private pastMedia(): boolean {
+    return this.openEnded && this.media !== null && this.media.element.ended;
   }
 
   attach(media: Media): () => void {
@@ -84,13 +104,13 @@ export class Player {
     if (!this.playing) return;
     const elapsed = ((now - this.last) / 1000) * this.rate;
     this.last = now;
-    if (this.media) {
+    if (this.media && !this.pastMedia()) {
       const { element, toTimeline } = this.media;
-      if (!element.seeking) this.time = Math.min(this.duration, toTimeline(element.currentTime));
-      if (element.ended) return this.pause();
+      if (!element.seeking) this.time = Math.min(this.limit, toTimeline(element.currentTime));
+      if (element.ended && !this.openEnded) return this.pause();
     } else {
-      this.time = Math.min(this.duration, this.time + Math.max(0, elapsed));
-      if (this.time >= this.duration) return this.pause();
+      this.time = Math.min(this.limit, this.time + Math.max(0, elapsed));
+      if (this.time >= this.limit) return this.pause();
     }
     this.emit();
     this.frame = requestAnimationFrame(this.tick);

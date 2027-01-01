@@ -3,7 +3,7 @@ import type { PlotDiff } from '../core/diff.ts';
 import { roundTime, type Bar, type BarType, type Plot } from '../core/schema.ts';
 import { endOf, moveBars, overlappingSubtitles, POINT_SPAN, resizeBar, resizeBars, settleLanes, totalDuration } from '../core/timeline.ts';
 import { fitLabel, FOOT, gridFor, LANE_GAP, laneCount, laneHeight, MIN_BAR_HEIGHT, RULER, scrollStep, snapDelta, snapTargets, zoomAt } from '../core/view.ts';
-import { barLabel, barText, useApp, useEditorState } from './context.ts';
+import { barLabel, barText, useApp, useEditorState, usePlayer } from './context.ts';
 import { Icon } from './icons.tsx';
 
 const PAD = 10;
@@ -48,16 +48,33 @@ interface Spot {
   top: number;
 }
 
+export interface Mark {
+  type: BarType;
+  start: number;
+}
+
 interface Props {
   plot: Plot;
   diff: PlotDiff | null;
   /** Told how many lanes are in use, except while a bar is dragged: the layout makes room for them. */
+  /** Set while an add button is held: the bar that grows with the playhead. */
+  mark: Mark | null;
   onLanes: (lanes: number) => void;
   onCreate: (type: BarType, start: number, lane: number) => void;
   onSelectBar: () => void;
 }
 
-export function Timeline({ plot, diff, onLanes, onCreate, onSelectBar }: Props) {
+/** Drawn on its own, as it changes with every frame. It already takes the lane it will get. */
+function Growing({ mark, bars, place }: { mark: Mark; bars: Bar[]; place: (bar: Bar) => React.CSSProperties }) {
+  const time = usePlayer((player) => player.time);
+  const bar: Bar = {
+    id: '', type: mark.type, start: mark.start, duration: Math.max(0.01, time - mark.start), lane: 0, text: '', material: '', locked: false,
+    in: { duration: 0, instruction: '' }, out: { duration: 0, instruction: '' }, instructions: [], history: [],
+  };
+  return <div className={`bar growing ${mark.type}`} style={place(settleLanes([...bars, bar], [''], POINT_SPAN).at(-1)!)} />;
+}
+
+export function Timeline({ plot, diff, mark, onLanes, onCreate, onSelectBar }: Props) {
   const { editor, player, words } = useApp();
   const { selection, viewing } = useEditorState();
   const scroller = useRef<HTMLDivElement>(null);
@@ -79,7 +96,9 @@ export function Timeline({ plot, diff, onLanes, onCreate, onSelectBar }: Props) 
   const [screen, setScreen] = useState(0);
 
   const bars = plot.bars;
-  const total = totalDuration(bars);
+  // While a range is marked past the end, the timeline grows in steps.
+  const reach = usePlayer((p) => (p.openEnded && p.time > p.duration ? Math.ceil(p.time / 5) * 5 : 0));
+  const total = Math.max(totalDuration(bars), reach);
   const fit = Math.max(1, size.width - PAD * 2) / Math.max(10, total * 1.04);
   const px = scale ?? fit;
   // Lanes keep their height while dragging, or the bars would move under the pointer.
@@ -413,6 +432,7 @@ export function Timeline({ plot, diff, onLanes, onCreate, onSelectBar }: Props) 
             );
           })}
           {bars.length === 0 && !viewing && <p className="empty">{words.empty}</p>}
+          {mark && <Growing mark={mark} bars={bars} place={(bar) => ({ left: PAD + bar.start * px, width: Math.max(4, bar.duration * px - 2), top: RULER + bar.lane * lane + LANE_GAP / 2, height: lane - LANE_GAP })} />}
           {spot && <div className="ghost" style={{ left: PAD + spot.start * px, width: 2 * px, top: RULER + spot.lane * lane + LANE_GAP / 2, height: lane - LANE_GAP }} />}
           {marquee && (
             <div className="marquee" style={{ left: PAD + Math.min(marquee.x0, marquee.x1), top: RULER + Math.min(marquee.y0, marquee.y1), width: Math.abs(marquee.x1 - marquee.x0), height: Math.abs(marquee.y1 - marquee.y0) }} />

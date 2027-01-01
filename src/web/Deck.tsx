@@ -1,12 +1,21 @@
-import { useRef } from 'react';
-import type { BarType } from '../core/schema.ts';
+import { useEffect, useRef } from 'react';
+import { roundTime, type BarType } from '../core/schema.ts';
 import { isOffLength, useApp, useEditorState, usePlayer } from './context.ts';
 import { Icon } from './icons.tsx';
 import { RATES } from './player.ts';
-import { TYPES } from './Timeline.tsx';
+import { TYPES, type Mark } from './Timeline.tsx';
+
+/** A shorter press adds a point, a longer one a range. */
+const TAP_MS = 200;
+const SHORTEST = 0.1;
+
+interface Props {
+  onAdd: (type: BarType, start: number, duration: number) => void;
+  onMark: (mark: Mark | null) => void;
+}
 
 /** The strip between the preview and the timeline: playback in the middle, new bars on the right. */
-export function Deck({ onAdd }: { onAdd: (type: BarType) => void }) {
+export function Deck({ onAdd, onMark }: Props) {
   const { player, words } = useApp();
   const { viewing, draft } = useEditorState();
   const playing = usePlayer((p) => p.playing);
@@ -24,13 +33,49 @@ export function Deck({ onAdd }: { onAdd: (type: BarType) => void }) {
         <Rate />
       </div>
       <div className="adds">
-        {TYPES.map((type) => (
-          <button key={type} className="tool add" title={words.add[type]} aria-label={words.add[type]} disabled={viewing !== null} onClick={() => onAdd(type)}>
-            <Icon name="plus" size={9} /><i className={`kind ${type}`}><Icon name={type} size={14} /></i><span>{words.type[type]}</span>
-          </button>
-        ))}
+        {TYPES.map((type) => <Add key={type} type={type} disabled={viewing !== null} onAdd={onAdd} onMark={onMark} />)}
       </div>
     </div>
+  );
+}
+
+/** A tap adds a point at the playhead. Held, it plays until it is let go, and adds what was played as a range. */
+function Add({ type, disabled, onAdd, onMark }: Props & { type: BarType; disabled: boolean }) {
+  const { player, words } = useApp();
+  const press = useRef<{ start: number; wasPlaying: boolean; held: boolean; timer: number } | null>(null);
+  const end = (add: boolean) => {
+    const current = press.current;
+    if (!current) return;
+    press.current = null;
+    clearTimeout(current.timer);
+    // Pausing first settles where the video really is.
+    player.closeEnd(current.wasPlaying);
+    onMark(null);
+    if (add) onAdd(type, current.start, current.held ? roundTime(Math.max(SHORTEST, player.time - current.start)) : 0);
+  };
+  useEffect(() => () => end(false), []);
+  return (
+    <button className="tool add" title={`${words.add[type]}\n${words.addHint}`} aria-label={words.add[type]} disabled={disabled}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const start = roundTime(player.time);
+        const timer = window.setTimeout(() => {
+          press.current!.held = true;
+          onMark({ type, start });
+          if (!player.playing) player.play();
+        }, TAP_MS);
+        press.current = { start, wasPlaying: player.playing, held: false, timer };
+        player.openEnded = true;
+      }}
+      onPointerCancel={() => end(false)}
+      // Comes after every release, also when the window lost the pointer.
+      onLostPointerCapture={() => end(true)}
+      onContextMenu={(e) => e.preventDefault()}
+      // The keyboard has no press to measure.
+      onClick={(e) => { if (e.detail === 0) onAdd(type, roundTime(player.time), 0); }}>
+      <Icon name="plus" size={9} /><i className={`kind ${type}`}><Icon name={type} size={14} /></i><span>{words.type[type]}</span>
+    </button>
   );
 }
 

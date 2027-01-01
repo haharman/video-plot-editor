@@ -4,7 +4,7 @@ import { POINT_SPAN, tidyLanes } from '../core/timeline.ts';
 import { useApp, useEditorState } from './context.ts';
 import { baseName, downloadName } from './filename.ts';
 import { Icon } from './icons.tsx';
-import { BAR_COLORS, type Colors, type Settings } from './settings.ts';
+import { BAR_COLORS, THEMES, type Colors, type Settings, type Theme } from './settings.ts';
 
 type Name = 'file' | 'edit' | 'view' | 'help';
 /** In order, with the key that opens each one together with Alt. */
@@ -125,6 +125,13 @@ export function Menus({ settings, onSettings }: Props) {
     view: () => (
       <>
         {item(words.notes, () => void editor.openReport(), { off: !base })}
+        <hr />
+        <h3>{words.theme}</h3>
+        {(Object.keys(THEMES) as Theme[]).map((theme) => (
+          <button key={theme} className="row theme" role="menuitemradio" aria-checked={settings.theme === theme} onClick={() => onSettings({ theme })}>
+            <i data-theme={theme} /><span>{THEMES[theme]}</span><span className="tick">{settings.theme === theme && <Icon name="check" size={12} />}</span>
+          </button>
+        ))}
         <hr />
         {(Object.keys(words.colors) as (keyof Colors)[]).map((key) => (
           <div key={key} className="colors" role="group" aria-label={words.colors[key]}>

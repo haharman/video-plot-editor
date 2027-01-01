@@ -8,7 +8,12 @@ export type Colors = Record<BarType, string>;
 /** The app itself stays neutral, so that only the bars are coloured. */
 const ACCENT = '#bebebe';
 
+/** All of them dark: the same greys, each with its own tint. See the top of styles.css. */
+export const THEMES = { mono: 'Mono Dark', ink: 'Ink Black', midnight: 'Midnight', pine: 'Pine', espresso: 'Espresso', plum: 'Plum' };
+export type Theme = keyof typeof THEMES;
+
 export interface Settings extends Chosen {
+  theme: Theme;
   lang: 'ja' | 'en';
   colors: Colors;
   autosave: boolean;
@@ -19,6 +24,7 @@ export const DEFAULT_COLORS: Colors = { video: '#4a78ad', subtitle: '#8460a8', a
 const KEY = 'video-plot-editor';
 const defaults = (): Settings => ({
   lang: navigator.language.startsWith('ja') ? 'ja' : 'en',
+  theme: 'mono',
   colors: DEFAULT_COLORS,
   autosave: true,
   top: null,

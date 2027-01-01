@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { diffPlots } from '../core/diff.ts';
 import { arrange } from '../core/layout.ts';
 import type { BarType } from '../core/schema.ts';
@@ -14,7 +14,7 @@ import { RATES, type Player } from './player.ts';
 import { Preview } from './Preview.tsx';
 import { Report } from './Report.tsx';
 import { colorVars, useSettings, type Settings } from './settings.ts';
-import { Timeline } from './Timeline.tsx';
+import { Timeline, type Mark } from './Timeline.tsx';
 
 export function App({ editor, player }: { editor: Editor; player: Player }) {
   const [settings, setSettings] = useSettings();
@@ -29,6 +29,7 @@ export function App({ editor, player }: { editor: Editor; player: Player }) {
     return () => removeEventListener('beforeunload', onLeave);
   }, [editor, settings.autosave]);
   useEffect(() => void (document.documentElement.lang = settings.lang), [settings.lang]);
+  useLayoutEffect(() => void (document.documentElement.dataset.theme = settings.theme), [settings.theme]);
   return (
     <AppContext value={app}>
       <Workspace settings={settings} onSettings={setSettings} />
@@ -53,6 +54,8 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
   const width = useSyncExternalStore(onResize, () => innerWidth);
   const height = useSyncExternalStore(onResize, () => innerHeight);
   const [lanes, setLanes] = useState(0);
+  /** The range being marked while an add button is held. */
+  const [mark, setMark] = useState<Mark | null>(null);
   const arranged = useRef<boolean>(undefined);
 
   const plot = viewing ?? draft;
@@ -73,9 +76,9 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
     player.seek(sameScene(from, to, time));
   }
 
-  function create(type: BarType, start: number, lane: number) {
+  function create(type: BarType, start: number, lane: number, duration?: number) {
     setTab('bar');
-    editor.addBar(type, start, lane, words.newName[type]);
+    editor.addBar(type, start, lane, words.newName[type], duration);
   }
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
@@ -175,8 +178,8 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
           <Split name="timeline" label={words.splitTimeline} onReset={() => onSettings({ timeline: null })} size={timeline} onSize={(size) => onSettings({ timeline: Math.max(0, size) })} />
         </>
       )}
-      <Deck onAdd={(type) => create(type, Math.round(player.time * 10) / 10, 0)} />
-      <Timeline plot={plot} diff={diff} onLanes={setLanes} onCreate={create} onSelectBar={() => setTab('bar')} />
+      <Deck onMark={setMark} onAdd={(type, start, duration) => create(type, start, 0, duration)} />
+      <Timeline plot={plot} diff={diff} mark={mark} onLanes={setLanes} onCreate={create} onSelectBar={() => setTab('bar')} />
       <Inspector tab={tab} onTab={setTab} />
       <Report onAsk={() => { editor.closeReport(); setTab('ask'); }} onShow={(bar) => {
         editor.closeReport();
