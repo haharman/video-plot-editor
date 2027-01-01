@@ -3,7 +3,9 @@ import { PlotSchema } from '../core/schema.ts';
 import { POINT_SPAN, tidyLanes } from '../core/timeline.ts';
 import { useApp, useEditorState } from './context.ts';
 import { baseName, downloadName } from './filename.ts';
+import { HueRing } from './HueRing.tsx';
 import { Icon } from './icons.tsx';
+import type { Tab } from './panels.ts';
 import { BAR_COLORS, THEMES, type Colors, type Settings, type Theme } from './settings.ts';
 
 type Name = 'file' | 'edit' | 'view' | 'help';
@@ -13,14 +15,16 @@ const MENUS: [Name, string][] = [['file', 'F'], ['edit', 'E'], ['view', 'V'], ['
 interface Props {
   settings: Settings;
   onSettings: (change: Partial<Settings>) => void;
+  onOpen: (tab: Tab) => void;
 }
 
 /** A Windows-style menu bar: click or Alt+letter opens a menu, then the pointer or the arrow keys move along. */
-export function Menus({ settings, onSettings }: Props) {
+export function Menus({ settings, onSettings, onOpen }: Props) {
   const { editor, words } = useApp();
   const { base, viewing, canUndo, canRedo } = useEditorState();
   const [open, setOpen] = useState<Name | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [ring, setRing] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
 
@@ -38,6 +42,8 @@ export function Menus({ settings, onSettings }: Props) {
         return;
       }
       if (!open) return;
+      // The colour wheel has its own use for the arrow keys.
+      if (e.key.startsWith('Arrow') && e.target instanceof Element && e.target.closest('[role=slider]')) return;
       if (e.key === 'Escape') {
         take();
         setOpen(null);
@@ -67,6 +73,7 @@ export function Menus({ settings, onSettings }: Props) {
   }, [open]);
   useEffect(() => {
     if (open !== 'file') setProblem(null);
+    if (open !== 'view') setRing(false);
   }, [open]);
 
   async function read(chosen: File | undefined) {
@@ -124,14 +131,18 @@ export function Menus({ settings, onSettings }: Props) {
     ),
     view: () => (
       <>
-        {item(words.notes, () => void editor.openReport(), { off: !base })}
+        {item(words.notes, () => onOpen('notes'), { off: !base })}
         <hr />
         <h3>{words.theme}</h3>
         {(Object.keys(THEMES) as Theme[]).map((theme) => (
-          <button key={theme} className="row theme" role="menuitemradio" aria-checked={settings.theme === theme} onClick={() => onSettings({ theme })}>
-            <i data-theme={theme} /><span>{THEMES[theme]}</span><span className="tick">{settings.theme === theme && <Icon name="check" size={12} />}</span>
-          </button>
+          <div key={theme} className="theme">
+            <button className="row" role="menuitemradio" aria-checked={settings.theme === theme} onClick={() => onSettings({ theme })}>
+              <i data-theme={theme} /><span>{THEMES[theme]}</span><span className="tick">{settings.theme === theme && <Icon name="check" size={12} />}</span>
+            </button>
+            {theme === 'yours' && <button className="hue" aria-label={words.hue} title={words.hue} aria-expanded={ring} onClick={() => { setRing(!ring); onSettings({ theme }); }} />}
+          </div>
         ))}
+        {ring && <HueRing label={words.hue} hue={settings.hue} onHue={(hue) => onSettings({ hue, theme: 'yours' })} />}
         <hr />
         {(Object.keys(words.colors) as (keyof Colors)[]).map((key) => (
           <div key={key} className="colors" role="group" aria-label={words.colors[key]}>

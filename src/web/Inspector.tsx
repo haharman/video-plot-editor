@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { roundTime, type Bar, type Plot } from '../core/schema.ts';
 import { draftSizes, frameFor, RATIOS, ratioOf, reshape, resizeFrame } from '../core/frame.ts';
 import { endOf, fitFades, resizeBar, settleLanes, POINT_SPAN } from '../core/timeline.ts';
@@ -6,14 +6,93 @@ import { openQuestions, useApp, useEditorState } from './context.ts';
 import { HOLD_MS } from './Timeline.tsx';
 import { Icon } from './icons.tsx';
 import { Instructions } from './Instructions.tsx';
+import { fitsTwo, panesFor, type Pane, type Side, type Sides, type Tab } from './panels.ts';
 import { Questions } from './Questions.tsx';
 import { TextField } from './TextField.tsx';
 
-export type Tab = 'bar' | 'all' | 'ask';
+/** How far the pointer may slip before pressing a tab becomes dragging it. */
+const SLIP = 5;
 
-export function Inspector({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
+interface Props {
+  width: number;
+  sides: Sides;
+  /** The panels last opened, the newest first. */
+  recent: Tab[];
+  onOpen: (tab: Tab) => void;
+  onMove: (tab: Tab, side: Side) => void;
+  /** The release notes. They reach into the preview, so they come from above. */
+  notes: ReactNode;
+  /** The border between two panes. */
+  border: ReactNode;
+}
+
+/** One pane with every panel in it, or two next to each other where there is room. */
+export function Inspector({ width, sides, recent, onOpen, onMove, notes, border }: Props) {
+  const { words } = useApp();
+  const root = useRef<HTMLElement>(null);
+  const [drag, setDrag] = useState<{ tab: Tab; x: number; y: number; side: Side } | null>(null);
+  const press = useRef<{ x: number; y: number } | null>(null);
+  /** Letting go also clicks, which must not count after a drag. */
+  const dragged = useRef(false);
+  const names: Record<Tab, string> = { bar: words.tabBar, all: words.tabAll, ask: words.tabAsk, notes: words.notes };
+  useEffect(() => {
+    if (!drag) return;
+    const cancel = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopImmediatePropagation();
+      press.current = null;
+      setDrag(null);
+    };
+    addEventListener('keydown', cancel, true);
+    return () => removeEventListener('keydown', cancel, true);
+  }, [drag]);
+
+  const handlers = (tab: Tab) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      dragged.current = false;
+      if (e.button !== 0 || !fitsTwo(width)) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      press.current = { x: e.clientX, y: e.clientY };
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (!press.current || (!drag && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) < SLIP)) return;
+      dragged.current = true;
+      const { left, width: whole } = root.current!.getBoundingClientRect();
+      setDrag({ tab, x: e.clientX, y: e.clientY, side: e.clientX < left + whole / 2 ? 'left' : 'right' });
+    },
+    onPointerUp: () => {
+      press.current = null;
+      if (drag && fitsTwo(width)) onMove(drag.tab, drag.side);
+      setDrag(null);
+    },
+    onLostPointerCapture: () => {
+      press.current = null;
+      setDrag(null);
+    },
+    onClick: () => { if (!dragged.current) onOpen(tab); },
+  });
+
+  const panes = panesFor(width, sides, recent);
+  return (
+    <section className={drag ? 'input dragging' : 'input'} ref={root}>
+      {panes.map((pane) => <PaneView key={pane.side} pane={pane} first={pane === panes[0]} names={names} handlers={handlers} notes={notes} />)}
+      {panes.length > 1 && border}
+      {drag && <><i className={`drop ${drag.side}`} /><span className="carried" style={{ left: drag.x, top: drag.y }}>{names[drag.tab]}</span></>}
+    </section>
+  );
+}
+
+interface PaneProps {
+  pane: Pane;
+  first: boolean;
+  names: Record<Tab, string>;
+  handlers: (tab: Tab) => React.ButtonHTMLAttributes<HTMLButtonElement>;
+  notes: ReactNode;
+}
+
+function PaneView({ pane: { side, tabs: shown, open: tab }, first, names, handlers, notes }: PaneProps) {
   const { editor, words } = useApp();
-  const { selection, viewing, draft, error } = useEditorState();
+  const { selection, viewing, draft, error, arrived } = useEditorState();
   const plot = viewing ?? draft;
   const selected = plot.bars.filter((bar) => selection.includes(bar.id));
   const bar = selected.length === 1 ? selected[0] : undefined;
@@ -38,19 +117,22 @@ export function Inspector({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void 
     return () => observer.disconnect();
   }, []);
 
+  const face = (name: Tab) => {
+    if (name === 'bar' && kind) return <span className={`of-kind ${kind}`}><Icon name={kind} size={13} />{names.bar}</span>;
+    if (name === 'ask' && open > 0) return <>{names.ask}<b className="count">{open}</b></>;
+    if (name === 'notes' && arrived !== null && tab !== 'notes') return <>{names.notes}<i className="fresh" /></>;
+    return names[name];
+  };
   return (
-    <section className="input">
+    <div className={`pane ${side}`}>
       <div className="tabs" ref={tabs}>
-        <button className={tab === 'bar' ? 'on' : ''} aria-pressed={tab === 'bar'} onClick={() => onTab('bar')}>{kind ? <span className={`of-kind ${kind}`}><Icon name={kind} size={13} />{words.tabBar}</span> : words.tabBar}</button>
-        <button className={tab === 'all' ? 'on' : ''} aria-pressed={tab === 'all'} onClick={() => onTab('all')}>{words.tabAll}</button>
-        <button className={tab === 'ask' ? 'on' : ''} aria-pressed={tab === 'ask'} onClick={() => onTab('ask')}>{words.tabAsk}{open > 0 && <b className="count">{open}</b>}</button>
+        {shown.map((name) => <button key={name} className={name === tab ? 'on' : ''} aria-pressed={name === tab} {...handlers(name)}>{face(name)}</button>)}
         <i className={`slider ${tab === 'bar' ? kind ?? '' : ''}`} ref={slider} />
-        <LockButton locked={locked} disabled={selected.length === 0 || viewing !== null} onChange={(next) => editor.setLocked(selection, next)} />
       </div>
       <div className="body">
-        {error && <p className="problem">{error}</p>}
-        {viewing && <p className="note">{words.readOnly}</p>}
-        {tab === 'ask' ? (
+        {error && first && <p className="problem">{error}</p>}
+        {viewing && tab !== 'notes' && <p className="note">{words.readOnly}</p>}
+        {tab === 'notes' ? notes : tab === 'ask' ? (
           <Questions plot={plot} disabled={viewing !== null} />
         ) : tab === 'all' ? (
           <>
@@ -65,7 +147,8 @@ export function Inspector({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void 
           <p className="note">{selected.length > 1 ? words.many(selected.length) : words.nothing}</p>
         )}
       </div>
-    </section>
+      {tab === 'bar' && selected.length > 0 && !viewing && <LockButton key={selection.join()} locked={locked} onChange={(next) => editor.setLocked(selection, next)} />}
+    </div>
   );
 }
 
@@ -137,7 +220,7 @@ function Requirements({ plot, disabled }: { plot: Plot; disabled: boolean }) {
 }
 
 /** One click locks. Unlocking takes a long press, as on the bar, so that it does not happen by accident. */
-function LockButton({ locked, disabled, onChange }: { locked: boolean; disabled: boolean; onChange: (locked: boolean) => void }) {
+function LockButton({ locked, onChange }: { locked: boolean; onChange: (locked: boolean) => void }) {
   const { words } = useApp();
   const [holding, setHolding] = useState(false);
   const timer = useRef(0);
@@ -150,8 +233,7 @@ function LockButton({ locked, disabled, onChange }: { locked: boolean; disabled:
   useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <div className="lock">
-      {locked && !disabled && <span>{words.holdToUnlock}</span>}
-      <button className={holding ? 'holding' : ''} aria-pressed={locked} aria-label={locked ? words.unlock : words.lock} title={locked ? undefined : words.lock} disabled={disabled}
+      <button className={holding ? 'holding' : ''} aria-pressed={locked} aria-label={locked ? words.unlock : undefined}
         onPointerDown={(e) => {
           opened.current = false;
           if (!locked || e.button !== 0) return;
@@ -169,7 +251,7 @@ function LockButton({ locked, disabled, onChange }: { locked: boolean; disabled:
           else if (locked && e.detail === 0) onChange(false);
           opened.current = false;
         }}>
-        <Icon name={locked ? 'lock' : 'unlock'} size={14} />
+        <Icon name={locked ? 'lock' : 'unlock'} size={13} /><span>{locked ? words.holdToUnlock : words.lock}</span>
       </button>
     </div>
   );

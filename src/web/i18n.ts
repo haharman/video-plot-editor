@@ -1,3 +1,6 @@
+/** Seconds without needless zeros or a sign. */
+const amount = (seconds: number) => String(Math.round(Math.abs(seconds) * 100) / 100);
+
 const ja = {
   untitled: '無題.json', fileName: 'ファイル名', menus: { file: 'ファイル', edit: '編集', view: '表示', help: 'ヘルプ' }, selectAll: 'すべて選択', tidy: 'タイムラインを整理', chooseVersion: '版を選ぶ', noVideoYet: '動画待ち',
   quality: { draft: '下書き', final: '本番' }, draftHint: '下書きとして渡すときの解像度。本番は上の幅と高さになります',
@@ -23,7 +26,13 @@ const ja = {
   toBar: 'このバーへの指示', toRange: 'この区間への指示', write: '指示を書いてEnter',
   done: '対応済み', proposal: '採用しなかったAIの案', blocked: (v: number) => `V${v}では対応できませんでした`, inProgress: (v: number) => `V${v}で対応中`,
   overlap: '他の字幕と重なっています', empty: 'クリックした場所にバーを追加できます', splitRow: 'プレビューの高さ', splitTimeline: 'タイムラインの高さ', splitColumn: '左右の割合', timeline: 'タイムライン',
-  created: (v: number) => `バージョン${v}を作成しました`, notes: 'リリースノート', notesOf: (v: number) => `V${v}のリリースノート`, noChanges: '前の版から変わったところはありません',
+  notes: 'リリースノート', noNotes: 'まだリリースノートはありません', answers: '指示への返事', changes: '変わったところ', otherChanges: 'ほかに変わったところ',
+  handled: (done: number, all: number) => done === all ? `${all}件の指示すべてに対応` : `${all}件の指示のうち${done}件に対応`,
+  couldNot: (reason: string) => `できませんでした：${reason}`, assumedNow: (answer: string) => `今は「${answer}」で作っています`,
+  quoted: (name: string, more: number) => `「${name}」${more ? `ほか${more}本` : ''}`,
+  startsBy: (by: number) => `${amount(by)}秒${by > 0 ? '遅く' : '早く'}始まる`,
+  longerBy: (by: number, from: number, to: number) => `${amount(by)}秒${by > 0 ? '長い' : '短い'}（${amount(from)} → ${amount(to)}秒）`,
+  became: (field: string, from: string, to: string) => `${field}：${from} → ${to}`, splitPanels: 'パネルの幅', noChanges: '前の版から変わったところはありません',
   movedTogether: (n: number) => `${n}本をまとめて移動`, added: '追加', removed: '削除', nothingThere: 'なし',
   fields: {
     text: '内容', material: '素材', type: '種類', font: 'フォント', colors: '色', rules: '決まり', start: '開始', duration: '長さ', 'in.duration': 'イン', 'out.duration': 'アウト', 'in.instruction': '入り方', 'out.instruction': '消え方',
@@ -31,11 +40,11 @@ const ja = {
   } as Record<string, string>,
   ratio: '比率', freeRatio: '自由', noLimit: '指定なし',
   offLength: (min: number, max: number) => `指定の長さ（${min || ''}〜${max || ''}秒）から外れています`,
-  colors: { video: '映像の色', subtitle: '字幕の色', audio: '音の色', instruction: '指示の色' }, otherColor: '他の色', language: '言語', theme: 'テーマ', addHint: '長押しすると、離すまで再生した範囲に追加', save: '保存', autosave: '自動保存', unsaved: '未保存の変更があります', importJson: '読み込み…', exportJson: '書き出し',
+  colors: { video: '映像の色', subtitle: '字幕の色', audio: '音の色', instruction: '指示の色' }, otherColor: '他の色', language: '言語', theme: 'テーマ', hue: '色相を選ぶ', addHint: '長押しすると、離すまで再生した範囲に追加', save: '保存', autosave: '自動保存', unsaved: '未保存の変更があります', importJson: '読み込み…', exportJson: '書き出し',
   badFile: 'このJSONは読み込めません', dismiss: '閉じる', shortcuts: '操作',
   keys: [
     ['Space', '再生・停止'], ['Tab', '仮画面と動画の切り替え'], ['← →', '選んだバーを0.1秒動かす'], [', .', '1コマ移動'], ['[ ]', '再生速度'],
-    ['Shift+ドラッグ', '後ろのバーも一緒に動かす'], ['Alt+ドラッグ', '吸着しない'], ['Ctrl+クリック', '複数選択'], ['端をドラッグ', '選んだバーをその場で伸縮'], ['Ctrl+端をドラッグ', '選んだバー全体の縮尺を変える'], ['ダブルクリック', 'バーの始まりへ再生位置を移動'], ['長押し', 'ロックを解除'], ['Ctrl+スクロール、ピンチ', '縮尺を変える'], ['Shift+スクロール、横スワイプ', '横に動かす'], ['追加ボタンを長押し', '再生した範囲に追加'], ['Ctrl+S', '保存'], ['Ctrl+Z / Ctrl+Y', '元に戻す・やり直す'], ['Backspace', '削除'],
+    ['Shift+ドラッグ', '後ろのバーも一緒に動かす'], ['Alt+ドラッグ', '吸着しない'], ['Ctrl+クリック', '複数選択'], ['端をドラッグ', '選んだバーをその場で伸縮'], ['Ctrl+端をドラッグ', '選んだバー全体の縮尺を変える'], ['ダブルクリック', 'バーの始まりへ再生位置を移動'], ['長押し', 'ロックを解除'], ['Ctrl+スクロール、ピンチ', '縮尺を変える'], ['Shift+スクロール、横スワイプ', '横に動かす'], ['追加ボタンを長押し', '再生した範囲に追加'], ['パネル名をドラッグ', '左右に分けて置く（幅が広いとき）'], ['Ctrl+S', '保存'], ['Ctrl+Z / Ctrl+Y', '元に戻す・やり直す'], ['Backspace', '削除'],
   ],
 };
 export type Words = typeof ja;
@@ -65,7 +74,13 @@ const en: Words = {
   toBar: 'Instructions for this bar', toRange: 'Instructions for this range', write: 'Write an instruction, then Enter',
   done: 'Done', proposal: 'AI proposal not used', blocked: (v) => `Could not be done in V${v}`, inProgress: (v) => `Being handled in V${v}`,
   overlap: 'Overlaps another subtitle', empty: 'Click anywhere to add a bar', splitRow: 'Preview height', splitTimeline: 'Timeline height', splitColumn: 'Width split', timeline: 'Timeline',
-  created: (v) => `Version ${v} is ready`, notes: 'Release notes', notesOf: (v) => `Release notes for V${v}`, noChanges: 'Nothing changed since the version before',
+  notes: 'Release notes', noNotes: 'No release notes yet', answers: 'Your instructions', changes: 'Changes', otherChanges: 'Other changes',
+  handled: (done, all) => `${done} of ${all} instruction${all === 1 ? '' : 's'} done`,
+  couldNot: (reason) => `Could not be done: ${reason}`, assumedNow: (answer) => `Made with “${answer}” for now`,
+  quoted: (name, more) => `“${name}”${more ? ` and ${more} more` : ''}`,
+  startsBy: (by) => `Starts ${amount(by)} s ${by > 0 ? 'later' : 'earlier'}`,
+  longerBy: (by, from, to) => `${amount(by)} s ${by > 0 ? 'longer' : 'shorter'} (${amount(from)} → ${amount(to)} s)`,
+  became: (field, from, to) => `${field}: ${from} → ${to}`, splitPanels: 'Panel widths', noChanges: 'Nothing changed since the version before',
   movedTogether: (n) => `${n} bars moved together`, added: 'Added', removed: 'Removed', nothingThere: 'none',
   fields: {
     text: 'Content', material: 'Source', type: 'Kind', font: 'Font', colors: 'Colours', rules: 'Rules', start: 'Start', duration: 'Length', 'in.duration': 'In', 'out.duration': 'Out', 'in.instruction': 'Entrance', 'out.instruction': 'Exit',
@@ -73,11 +88,11 @@ const en: Words = {
   },
   ratio: 'Shape', freeRatio: 'Free', noLimit: 'Any',
   offLength: (min, max) => `Outside the required length (${min || 0} to ${max || 'any'} s)`,
-  colors: { video: 'Video colour', subtitle: 'Subtitle colour', audio: 'Sound colour', instruction: 'Instruction colour' }, otherColor: 'Other colour', language: 'Language', theme: 'Theme', addHint: 'Hold to play, and add what was played as a range', save: 'Save', autosave: 'Autosave', unsaved: 'There are unsaved changes', importJson: 'Import…', exportJson: 'Export',
+  colors: { video: 'Video colour', subtitle: 'Subtitle colour', audio: 'Sound colour', instruction: 'Instruction colour' }, otherColor: 'Other colour', language: 'Language', theme: 'Theme', hue: 'Choose the hue', addHint: 'Hold to play, and add what was played as a range', save: 'Save', autosave: 'Autosave', unsaved: 'There are unsaved changes', importJson: 'Import…', exportJson: 'Export',
   badFile: 'This JSON cannot be imported', dismiss: 'Dismiss', shortcuts: 'Controls',
   keys: [
     ['Space', 'Play or pause'], ['Tab', 'Switch between preview and video'], ['← →', 'Nudge selected bars by 0.1 s'], [', .', 'Step one frame'], ['[ ]', 'Playback speed'],
-    ['Shift+drag', 'Move everything after it too'], ['Alt+drag', 'Do not snap'], ['Ctrl+click', 'Select several'], ['Drag an edge', 'Resize the selected bars in place'], ['Ctrl+drag an edge', 'Scale the selection as a whole'], ['Double click', 'Go to the start of a bar'], ['Long press', 'Unlock a bar'], ['Ctrl+scroll, pinch', 'Zoom the timeline'], ['Shift+scroll, sideways swipe', 'Scroll sideways'], ['Hold an add button', 'Add what is played meanwhile'], ['Ctrl+S', 'Save'], ['Ctrl+Z / Ctrl+Y', 'Undo and redo'], ['Backspace', 'Delete'],
+    ['Shift+drag', 'Move everything after it too'], ['Alt+drag', 'Do not snap'], ['Ctrl+click', 'Select several'], ['Drag an edge', 'Resize the selected bars in place'], ['Ctrl+drag an edge', 'Scale the selection as a whole'], ['Double click', 'Go to the start of a bar'], ['Long press', 'Unlock a bar'], ['Ctrl+scroll, pinch', 'Zoom the timeline'], ['Shift+scroll, sideways swipe', 'Scroll sideways'], ['Hold an add button', 'Add what is played meanwhile'], ['Drag a panel name', 'Move it left or right (where there is room)'], ['Ctrl+S', 'Save'], ['Ctrl+Z / Ctrl+Y', 'Undo and redo'], ['Backspace', 'Delete'],
   ],
 };
 

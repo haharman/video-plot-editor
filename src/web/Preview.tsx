@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { Range } from '../core/notes.ts';
 import type { Plot } from '../core/schema.ts';
 import { activeBars, opacityAt, sameScene } from '../core/timeline.ts';
 import { useApp, usePlayer } from './context.ts';
@@ -7,18 +8,71 @@ interface Props {
   plot: Plot;
   /** Set to show the AI's video instead of the cards. */
   output: { video: string; plot: Plot } | null;
+  /** Set while the release notes are open: the video they are about, and the part of it to play over the rest. */
+  clip: { video: string; range: Range | null } | null;
   /** The picture stands for the project as a whole, so clicking it opens the project's panel. */
   onClick: () => void;
 }
 
-export function Preview({ plot, output, onClick }: Props) {
+export function Preview({ plot, output, clip, onClick }: Props) {
   return (
     <section className="stage">
       <div className="frame" onClick={onClick} style={{ '--ratio': plot.width / plot.height } as React.CSSProperties}>
         {output ? <Output plot={plot} output={output} /> : <Cards plot={plot} />}
+        {clip && <Clip key={clip.video} {...clip} />}
       </div>
     </section>
   );
+}
+
+/** Plays one part of a video over and over, with its own clock: the playhead stays where it is. */
+function Clip({ video, range }: { video: string; range: Range | null }) {
+  const { player } = useApp();
+  const element = useRef<HTMLVideoElement>(null);
+  /** Hidden until the first picture of the part is there. */
+  const [ready, setReady] = useState(false);
+  const playing = usePlayer((p) => p.playing);
+  const on = range !== null;
+
+  useEffect(() => {
+    if (!on || !player.playing) return;
+    player.pause();
+    return () => { if (!player.playing) player.play(); };
+  }, [on, player]);
+
+  const from = range?.from, to = range?.to;
+  useEffect(() => {
+    const clip = element.current;
+    if (!clip || from === undefined || to === undefined || playing) return;
+    let frame = 0;
+    const start = () => {
+      clip.currentTime = from;
+      clip.play().catch((error: unknown) => {
+        // Browsers refuse sound until the page has been clicked.
+        if (!(error instanceof DOMException) || error.name !== 'NotAllowedError') return;
+        clip.muted = true;
+        clip.play().catch(() => undefined);
+      });
+    };
+    const watch = () => {
+      if (!clip.seeking && (clip.ended || clip.currentTime >= to)) start();
+      frame = requestAnimationFrame(watch);
+    };
+    const show = () => setReady(true);
+    clip.playbackRate = player.rate;
+    clip.muted = false;
+    clip.addEventListener('seeked', show);
+    start();
+    frame = requestAnimationFrame(watch);
+    return () => {
+      cancelAnimationFrame(frame);
+      clip.removeEventListener('seeked', show);
+      clip.pause();
+      setReady(false);
+    };
+  }, [from, to, playing, player]);
+
+  return <video ref={element} className={ready ? 'clip on' : 'clip'} src={video} preload="auto" playsInline />;
 }
 
 function Cards({ plot }: { plot: Plot }) {

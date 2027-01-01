@@ -14,8 +14,8 @@ export interface EditorState {
   base: Plot | null;
   /** A past version being looked at. null: the draft. */
   viewing: Plot | null;
-  /** The version that just arrived and the one before it, until the human closes the list of changes. */
-  report: { before: Plot | null; after: Plot; reopened?: boolean } | null;
+  /** The version that just arrived, until its release notes have been seen. */
+  arrived: number | null;
   selection: string[];
   canUndo: boolean;
   canRedo: boolean;
@@ -35,7 +35,7 @@ const MERGE_WINDOW = 1000;
 /** Holds the draft, saves it, and folds in what happens elsewhere. */
 export class Editor {
   state: EditorState = {
-    ready: false, draft: EMPTY, pending: null, pendingPlot: null, base: null, viewing: null, report: null,
+    ready: false, draft: EMPTY, pending: null, pendingPlot: null, base: null, viewing: null, arrived: null,
     selection: [], canUndo: false, canRedo: false, error: null, unsaved: false, ai: { waiting: false, handed: null, read: null, command: '', dir: '' },
   };
   readonly backend: Backend;
@@ -48,6 +48,7 @@ export class Editor {
   private lastEdit = { key: '', at: 0 };
   private timer: ReturnType<typeof setTimeout> | undefined;
   private autosave = true;
+  private readonly delivered = new Map<number, Plot>();
   /** Backend calls run one after another. */
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -152,20 +153,23 @@ export class Editor {
     }
   }
 
-  closeReport = (): void => this.set({ report: null });
+  /** The release notes of the version that arrived are on screen. */
+  seen = (): void => this.set({ arrived: null });
 
-  /** Opens the release notes: of the version on screen, or of the newest one. */
-  openReport = async (): Promise<void> => {
-    const { base, draft, viewing } = this.state;
-    const after = viewing && draft.renders.some((render) => render.version === viewing.version) ? viewing : base;
-    if (!after) return;
-    const earlier = draft.renders.map((render) => render.version).filter((version) => version < after.version);
+  /** The last version with a video before this one. */
+  async before(version: number): Promise<Plot | null> {
+    const earlier = Math.max(0, ...this.state.draft.renders.map((render) => render.version).filter((other) => other < version));
+    if (!earlier) return null;
     try {
-      this.set({ report: { before: earlier.length ? await this.backend.version(Math.max(...earlier)) : null, after, reopened: true } });
+      // What was delivered stays as it is, so once is enough.
+      const plot = this.delivered.get(earlier) ?? await this.backend.version(earlier);
+      this.delivered.set(earlier, plot);
+      return plot;
     } catch (error) {
       this.set({ error: (error as Error).message });
+      return null;
     }
-  };
+  }
 
   /** What is handed over is always saved first, also without autosave. */
   handOff = async (quality: Quality): Promise<void> => {
@@ -244,13 +248,12 @@ export class Editor {
       newest === 0 ? null : this.state.base?.version === newest ? this.state.base : this.backend.version(newest),
       remote.pending === null ? null : this.backend.version(remote.pending),
     ]);
-    const before = this.state.base;
-    const arrived = this.state.ready && base !== null && base.version > (before?.version ?? 0);
+    const arrived = this.state.ready && base !== null && base.version > (this.state.base?.version ?? 0);
     let { viewing } = this.state;
     // The version on screen may have got its video just now, or been taken back.
     if (viewing && viewing.version === base?.version) viewing = base;
     else if (viewing && viewing.version >= remote.plot.version) viewing = null;
-    this.set({ ready: true, pending: remote.pending, base, pendingPlot, viewing, error: null, ...(arrived && { report: { before, after: base } }) });
+    this.set({ ready: true, pending: remote.pending, base, pendingPlot, viewing, error: null, ...(arrived && { arrived: base.version }) });
   }
 
   private set(change: Partial<EditorState>): void {

@@ -5,6 +5,7 @@ import { baseName, jsonName } from './filename.ts';
 import { AppIcon, Icon } from './icons.tsx';
 import { Menus } from './Menus.tsx';
 import type { Quality } from '../core/schema.ts';
+import type { Tab } from './panels.ts';
 import type { Settings } from './settings.ts';
 import { AiPanel } from './AiPanel.tsx';
 import { HandOver } from './HandOver.tsx';
@@ -21,10 +22,10 @@ interface Props {
   onSettings: (change: Partial<Settings>) => void;
   onView: (version: number | null) => void;
   onRestore: () => void;
-  onAsk: () => void;
+  onOpen: (tab: Tab) => void;
 }
 
-export function Header({ settings, onSettings, onView, onRestore, onAsk }: Props) {
+export function Header({ settings, onSettings, onView, onRestore, onOpen }: Props) {
   const { editor, words } = useApp();
   const { draft, viewing, pending, base, ai, unsaved } = useEditorState();
   const open = openQuestions(draft);
@@ -54,17 +55,17 @@ export function Header({ settings, onSettings, onView, onRestore, onAsk }: Props
     <header>
       <div className="side">
         <AppIcon />
-        <Menus settings={settings} onSettings={onSettings} />
+        <Menus settings={settings} onSettings={onSettings} onOpen={onOpen} />
       </div>
       <div className="document">
         <FileName />
         {/* With autosave it would only flash up. */}
         {unsaved && !settings.autosave && <i className="unsaved" role="img" aria-label={words.unsaved} title={words.unsaved} />}
         <Versions onView={onView} />
-        {(viewing ? draft.renders.some((render) => render.version === viewing.version) : base) && <button className="tool notes" aria-label={words.notes} title={words.notes} onClick={() => void editor.openReport()}><Icon name="notes" size={14} /></button>}
+        {(viewing ? draft.renders.some((render) => render.version === viewing.version) : base) && <button className="tool notes" aria-label={words.notes} title={words.notes} onClick={() => onOpen('notes')}><Icon name="notes" size={14} /></button>}
       </div>
       <div className="side end">
-      {open > 0 && !viewing && <button className="tool bell" aria-label={words.questions(open)} title={words.questions(open)} onClick={onAsk}><Icon name="bell" size={16} /><b className="count">{open}</b></button>}
+      {open > 0 && !viewing && <button className="tool bell" aria-label={words.questions(open)} title={words.questions(open)} onClick={() => onOpen('ask')}><Icon name="bell" size={16} /><b className="count">{open}</b></button>}
       {viewing ? (
         <button className="send" title={words.restoreHint(viewing.version, draft.version)} onClick={onRestore}><Icon name="rewind" size={13} />{words.restore}</button>
       ) : (

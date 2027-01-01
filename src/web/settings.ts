@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Chosen } from '../core/layout.ts';
 import type { BarType } from '../core/schema.ts';
+import { DEFAULT_SIDES, type Sides } from './panels.ts';
 
 /** One colour for each kind of bar. */
 export type Colors = Record<BarType, string>;
@@ -8,15 +9,20 @@ export type Colors = Record<BarType, string>;
 /** The app itself stays neutral, so that only the bars are coloured. */
 const ACCENT = '#bebebe';
 
-/** All of them dark: the same greys, each with its own tint. See the top of styles.css. */
-export const THEMES = { mono: 'Mono Dark', ink: 'Ink Black', midnight: 'Midnight', pine: 'Pine', espresso: 'Espresso', plum: 'Plum' };
+/** All of them dark: the same greys, brighter, darker, or with a tint of the hue chosen. See the top of styles.css. */
+export const THEMES = { mono: 'Mono Dark', ink: 'Ink Black', yours: 'Your Colour' };
 export type Theme = keyof typeof THEMES;
 
 export interface Settings extends Chosen {
   theme: Theme;
+  /** Of the theme `yours`, in degrees. */
+  hue: number;
   lang: 'ja' | 'en';
   colors: Colors;
   autosave: boolean;
+  /** Where each panel goes while there is room for two, and the left one's share of the width. */
+  sides: Sides;
+  panels: number | null;
 }
 
 export const DEFAULT_COLORS: Colors = { video: '#4a78ad', subtitle: '#8460a8', audio: '#357a5a', instruction: '#96692a' };
@@ -25,8 +31,11 @@ const KEY = 'video-plot-editor';
 const defaults = (): Settings => ({
   lang: navigator.language.startsWith('ja') ? 'ja' : 'en',
   theme: 'mono',
+  hue: 268,
   colors: DEFAULT_COLORS,
   autosave: true,
+  sides: DEFAULT_SIDES,
+  panels: null,
   top: null,
   left: null,
   preview: null,
@@ -36,12 +45,15 @@ const defaults = (): Settings => ({
 /** Middle tones, which leave room for the lighter and the darker shade. */
 export const BAR_COLORS = ['#4a78ad', '#8460a8', '#357a5a', '#96692a', '#a34f4f', '#666666'];
 
+/** Themes that were once fixed, as the hue they had. */
+const FORMER: Record<string, number> = { midnight: 268, pine: 172, espresso: 58, plum: 345 };
+
 export function useSettings(): [Settings, (change: Partial<Settings>) => void] {
   const [settings, setSettings] = useState<Settings>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
       // 0.58 was once the fixed share of the upper half, saved without anyone having chosen it.
-      return { ...defaults(), ...saved, ...(saved.top === 0.58 && { top: null }) };
+      return { ...defaults(), ...saved, ...(saved.top === 0.58 && { top: null }), ...(saved.theme in FORMER && { theme: 'yours', hue: FORMER[saved.theme] }) };
     } catch {
       return defaults();
     }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { adopt } from '../core/merge.ts';
+import { canAdopt, patchChanges } from '../core/notes.ts';
 import { newId, type Bar, type HistoryEntry, type Instruction } from '../core/schema.ts';
 import { useApp, useEditorState } from './context.ts';
 import { Icon } from './icons.tsx';
@@ -14,7 +15,6 @@ interface Props {
 }
 
 const HISTORY_ICONS = { instruction: 'check', proposal: 'instruction', question: 'question' } as const;
-const canAdopt = (entry: HistoryEntry) => entry.patch !== undefined || entry.remove === true;
 
 /** What is asked for one bar or for the whole video, with what came of it below. */
 export function Instructions({ owner, instructions, history, disabled }: Props) {
@@ -88,19 +88,8 @@ export function Instructions({ owner, instructions, history, disabled }: Props) 
 /** An AI edit that lost to one by the human: what it would change, and a button to take it after all. */
 function Proposal({ bar, entry, disabled }: { bar: Bar; entry: HistoryEntry; disabled: boolean }) {
   const { editor, words } = useApp();
-  const { patch = {} } = entry;
-  const rows: [string, string | number, string | number][] = [];
-  for (const field of ['text', 'material', 'start', 'duration'] as const) {
-    if (patch[field] !== undefined) rows.push([field, bar[field], patch[field]]);
-  }
-  if (patch.type) rows.push(['type', words.type[bar.type], words.type[patch.type]]);
-  for (const side of ['in', 'out'] as const) {
-    for (const field of ['duration', 'instruction'] as const) {
-      const next = patch[side]?.[field];
-      if (next !== undefined && next !== bar[side][field]) rows.push([`${side}.${field}`, bar[side][field], next]);
-    }
-  }
-  const show = (value: string | number) => (typeof value === 'number' ? `${value.toFixed(2)} s` : value || words.nothingThere);
+  const show = (field: string, value: string | number) =>
+    (field === 'type' ? words.type[value as Bar['type']] : typeof value === 'number' ? `${value.toFixed(2)} s` : value || words.nothingThere);
   /** Turned down: it stays on record, but is no longer offered. */
   const dismiss = () => {
     const { patch: _, remove: __, ...record } = entry;
@@ -110,7 +99,7 @@ function Proposal({ bar, entry, disabled }: { bar: Bar; entry: HistoryEntry; dis
     <div className={disabled ? 'offer off' : 'offer'}>
       <div>
         {entry.remove && <div>{words.removeBar}</div>}
-        {rows.map(([field, before, after]) => <div key={field}><span>{words.fields[field] ?? field}</span> <s>{show(before)}</s> → {show(after)}</div>)}
+        {patchChanges(bar, entry.patch).map(({ field, before, after }) => <div key={field}><span>{words.fields[field] ?? field}</span> <s>{show(field, before)}</s> → {show(field, after)}</div>)}
       </div>
       {!disabled && (
         <>
