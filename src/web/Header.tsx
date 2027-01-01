@@ -3,9 +3,16 @@ import { openQuestions, useApp, useEditorState } from './context.ts';
 import { baseName, jsonName } from './filename.ts';
 import { AppIcon, Icon } from './icons.tsx';
 import { Menus } from './Menus.tsx';
+import type { Quality } from '../core/schema.ts';
 import type { Settings } from './settings.ts';
+import { AiPanel } from './AiPanel.tsx';
 import { HandOver } from './HandOver.tsx';
 import { Versions } from './Versions.tsx';
+
+/** How long the button is busy at least, and the motion `take` in styles.css. */
+const BUSY_MS = 300;
+const TAKE_MS = 320;
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 interface Props {
   settings: Settings;
@@ -17,8 +24,18 @@ interface Props {
 
 export function Header({ settings, onSettings, onView, onRestore, onAsk }: Props) {
   const { editor, words } = useApp();
-  const { draft, viewing, pending } = useEditorState();
+  const { draft, viewing, pending, base } = useEditorState();
   const open = openQuestions(draft);
+  const [sending, setSending] = useState<'busy' | 'leaving' | null>(null);
+  const send = async (quality: Quality) => {
+    setSending('busy');
+    await Promise.all([editor.handOff(quality), pause(BUSY_MS)]);
+    if (editor.getState().pending !== null) {
+      setSending('leaving');
+      await pause(TAKE_MS);
+    }
+    setSending(null);
+  };
 
   return (
     <header>
@@ -29,15 +46,17 @@ export function Header({ settings, onSettings, onView, onRestore, onAsk }: Props
       <div className="document">
         <FileName />
         <Versions onView={onView} />
+        {(viewing ?? base) && <button className="tool notes" aria-label={words.notes} title={words.notes} onClick={() => void editor.openReport()}><Icon name="notes" size={14} /></button>}
       </div>
       <div className="side end">
       {open > 0 && !viewing && <button className="tool bell" aria-label={words.questions(open)} title={words.questions(open)} onClick={onAsk}><Icon name="bell" size={16} /><b className="count">{open}</b></button>}
       {viewing ? (
         <button className="send" title={words.restoreHint(viewing.version, draft.version)} onClick={onRestore}><Icon name="rewind" size={13} />{words.restore}</button>
-      ) : pending !== null ? (
-        <div className="working"><span>{words.working(pending)}</span><button className="send quiet" onClick={() => void editor.recall()}>{words.recall}</button></div>
       ) : (
-        <HandOver />
+        <>
+          <AiPanel />
+          {(pending === null || sending) && <HandOver sending={sending} onSend={(quality) => void send(quality)} />}
+        </>
       )}
       </div>
     </header>

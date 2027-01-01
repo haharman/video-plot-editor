@@ -7,9 +7,12 @@ import { z } from 'zod';
 import { diffHanded, diffPlots, type PlotDiff } from '../core/diff.ts';
 import { checkReport, importPlot, mergeResult, ReportError, resultPlot } from '../core/merge.ts';
 import { PlotSchema, type Plot, type Quality, type Report } from '../core/schema.ts';
+import type { AiStatus } from '../core/status.ts';
 import { Git } from './git.ts';
 
 const FILE = 'plot.json';
+/** `plot wait` shows a sign of life every second. After this long without one it is gone. */
+const HEARTBEAT_LOST = 5000;
 const handedTag = (version: number) => `plot/v${version}`;
 const resultTag = (version: number) => `plot/v${version}-result`;
 const serialize = (plot: Plot) => `${JSON.stringify(plot, null, 2)}\n`;
@@ -80,6 +83,43 @@ export class Store {
     return join(this.dir, '.plot', 'handoff');
   }
 
+  /** Touched every second by `plot wait`. */
+  private get heartbeat(): string {
+    return join(this.dir, '.plot', 'waiting');
+  }
+
+  private get receipt(): string {
+    return join(this.dir, '.plot', 'received');
+  }
+
+  /** Says that the AI is there and will take the next version at once; `false` takes it back. */
+  setWaiting(waiting: boolean): void {
+    if (!waiting) return rmSync(this.heartbeat, { force: true });
+    mkdirSync(join(this.dir, '.plot'), { recursive: true });
+    writeFileSync(this.heartbeat, String(process.pid));
+  }
+
+  /** Notes that the AI has the pending version in hand. Only the first time counts. */
+  receive(version: number): void {
+    if (version !== this.pending() || this.received()?.version === version) return;
+    mkdirSync(join(this.dir, '.plot'), { recursive: true });
+    writeFileSync(this.receipt, JSON.stringify({ version, at: new Date().toISOString() }));
+  }
+
+  aiStatus(): Pick<AiStatus, 'waiting' | 'received'> {
+    // A killed process leaves its file behind, but stops touching it.
+    const beat = statSync(this.heartbeat, { throwIfNoEntry: false })?.mtimeMs ?? 0;
+    return { waiting: Date.now() - beat < HEARTBEAT_LOST, received: this.received() };
+  }
+
+  private received(): AiStatus['received'] {
+    try {
+      return JSON.parse(readFileSync(this.receipt, 'utf8'));
+    } catch {
+      return null;
+    }
+  }
+
   state(): State {
     return { ...this.readDraft(), pending: this.pending() };
   }
@@ -141,6 +181,7 @@ export class Store {
       this.commit(plot, `plot v${plot.version}: hand over to the AI`, handedTag(plot.version));
       this.write({ ...plot, version: plot.version + 1 });
       mkdirSync(join(this.dir, '.plot'), { recursive: true });
+      rmSync(this.receipt, { force: true });
       writeFileSync(this.signal, String(plot.version));
       return this.state();
     });
@@ -154,6 +195,7 @@ export class Store {
       this.git.deleteTag(handedTag(pending));
       this.write({ ...this.readDraft().plot, version: pending });
       rmSync(this.signal, { force: true });
+      rmSync(this.receipt, { force: true });
       return this.state();
     });
   }
@@ -176,6 +218,7 @@ export class Store {
       this.commit(PlotSchema.parse(resultPlot(handed, checked)), `plot v${pending}: video from the AI`, resultTag(pending));
       this.write(merged);
       rmSync(this.signal, { force: true });
+      rmSync(this.receipt, { force: true });
       return this.state();
     });
   }

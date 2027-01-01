@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { roundTime, type Bar, type Plot } from '../core/schema.ts';
 import { draftSizes, frameFor, RATIOS, ratioOf, reshape, resizeFrame } from '../core/frame.ts';
 import { endOf, fitFades, resizeBar, settleLanes, POINT_SPAN } from '../core/timeline.ts';
@@ -22,12 +22,29 @@ export function Inspector({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void 
   const open = openQuestions(draft);
   const locked = selected.length > 0 && selected.every((item) => item.locked);
 
+  const tabs = useRef<HTMLDivElement>(null);
+  const slider = useRef<HTMLElement>(null);
+  const place = () => {
+    const on = tabs.current?.querySelector<HTMLElement>('.on');
+    if (!on || !slider.current) return;
+    slider.current.style.left = `${on.offsetLeft}px`;
+    slider.current.style.width = `${on.offsetWidth}px`;
+  };
+  // After every render, as the names of the tabs change width too.
+  useLayoutEffect(place);
+  useEffect(() => {
+    const observer = new ResizeObserver(place);
+    observer.observe(tabs.current!);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <section className="input">
-      <div className="tabs">
+      <div className="tabs" ref={tabs}>
         <button className={tab === 'bar' ? 'on' : ''} aria-pressed={tab === 'bar'} onClick={() => onTab('bar')}>{kind ? <span className={`of-kind ${kind}`}><Icon name={kind} size={13} />{words.tabBar}</span> : words.tabBar}</button>
         <button className={tab === 'all' ? 'on' : ''} aria-pressed={tab === 'all'} onClick={() => onTab('all')}>{words.tabAll}</button>
         <button className={tab === 'ask' ? 'on' : ''} aria-pressed={tab === 'ask'} onClick={() => onTab('ask')}>{words.tabAsk}{open > 0 && <b className="count">{open}</b>}</button>
+        <i className={`slider ${tab === 'bar' ? kind ?? '' : ''}`} ref={slider} />
         <LockButton locked={locked} disabled={selected.length === 0 || viewing !== null} onChange={(next) => editor.setLocked(selection, next)} />
       </div>
       <div className="body">

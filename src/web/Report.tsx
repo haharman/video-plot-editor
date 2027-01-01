@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import type { Bar } from '../core/schema.ts';
 import { reportRows, type ReportRow } from '../core/report.ts';
 import { endOf, totalDuration } from '../core/timeline.ts';
@@ -21,6 +21,7 @@ export function Report({ onShow, onAsk }: { onShow: (bar: Bar | undefined) => vo
   if (!report) return null;
 
   const { before, after } = report;
+  const heading = report.reopened ? words.notesOf(after.version) : words.created(after.version);
   const open = openQuestions(draft);
   const rows = reportRows(before, after, draft);
   const note = after.renders.find((render) => render.version === after.version)?.note;
@@ -38,9 +39,9 @@ export function Report({ onShow, onAsk }: { onShow: (bar: Bar | undefined) => vo
   };
 
   return (
-    <section className="report" role="dialog" aria-label={words.created(after.version)}>
+    <section className="report" role="dialog" aria-label={heading}>
       <div className="report-head">
-        <h2>{words.created(after.version)}</h2>
+        <h2>{heading}</h2>
         <button className="tool" aria-label={words.dismiss} title={words.dismiss} onClick={editor.closeReport}><Icon name="close" size={13} /></button>
       </div>
       {note && <p className="note">{note}</p>}
@@ -70,7 +71,7 @@ export function Report({ onShow, onAsk }: { onShow: (bar: Bar | undefined) => vo
                 {marks.map((t) => <i key={t} className="mark" style={{ left: at(t) }} />)}
                 {row.spans.map((span) => (['before', 'after'] as const).map((side) => {
                   const bar = span[side];
-                  return bar && <i key={`${bar.id}${side}`} className={`${side} ${bar.type}`} style={{ left: at(bar.start), width: at(endOf(bar) - bar.start) }} />;
+                  return bar && <i key={`${bar.id}${side}`} className={`${side} ${bar.type}`} style={{ left: at(bar.start), width: at(endOf(bar) - bar.start), ...(side === 'after' && span.before && { '--was-left': at(span.before.start), '--was-width': at(endOf(span.before) - span.before.start) }) } as CSSProperties} />;
                 }))}
               </div>
             </button>

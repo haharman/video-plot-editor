@@ -1,6 +1,6 @@
 import { diffPlots, type PlotDiff } from '../core/diff.ts';
 import { frameFor } from '../core/frame.ts';
-import type { Bar } from '../core/schema.ts';
+import type { Bar, Quality } from '../core/schema.ts';
 import { totalDuration } from '../core/timeline.ts';
 import { barLabel, isOffLength, openQuestions, useApp, useEditorState } from './context.ts';
 import { Dropdown } from './Dropdown.tsx';
@@ -9,19 +9,19 @@ import { Icon } from './icons.tsx';
 const QUALITIES = ['draft', 'final'] as const;
 
 /** Hands the draft to the AI, after a look at what it will be told. */
-export function HandOver() {
-  const { editor, words } = useApp();
+export function HandOver({ sending, onSend }: { sending: 'busy' | 'leaving' | null; onSend: (quality: Quality) => void }) {
+  const { words } = useApp();
   const { draft } = useEditorState();
   return (
-    <Dropdown className="hand-over" button="send" label={words.send} disabled={draft.bars.length + draft.instructions.length === 0}
-      face={<><Icon name="robot" size={14} />{words.send}</>}>
+    <Dropdown className="hand-over" button={`send hand ${sending ?? ''}`} label={words.send} disabled={sending !== null || draft.bars.length + draft.instructions.length === 0}
+      face={<><Icon name="robot" size={14} /><span>{words.send}</span></>}>
       {(close) => (
         <>
           <Summary />
           {QUALITIES.map((quality) => {
             const { width, height } = frameFor(draft, quality);
             return (
-              <button key={quality} className="row" role="menuitem" onClick={() => { close(); void editor.handOff(quality); }}>
+              <button key={quality} className="row" role="menuitem" onClick={() => { close(); onSend(quality); }}>
                 <span>{words.quality[quality]}</span><small>{width} × {height} px</small>
               </button>
             );

@@ -1,7 +1,10 @@
 const ja = {
   untitled: '無題.json', fileName: 'ファイル名', menus: { file: 'ファイル', edit: '編集', view: '表示', help: 'ヘルプ' }, selectAll: 'すべて選択', tidy: 'タイムラインを整理', chooseVersion: '版を選ぶ',
   quality: { draft: '下書き', final: '本番' }, draftHint: '下書きとして渡すときの解像度。本番は上の幅と高さになります',
-  send: 'AIに渡す', working: (v: number) => `AIがV${v}を作業中`, recall: '取り戻す', restore: '巻き戻す', restoreHint: (to: number, now: number) => `編集中のV${now}の内容を、V${to}のときの状態に戻します。途中の版は残ります`, readOnly: '過去の版は閲覧のみです',
+  send: 'AIに渡す', aiWaiting: 'AI待機中', aiAway: 'AI未接続', aiQueued: (v: number) => `V${v}は受け取り待ち`, working: (v: number) => `AIがV${v}を作業中`,
+  aiReady: '渡すとすぐに作業を始めます', aiCall: 'Claude Codeに次の文を貼ると、渡した版を受け取って作業します', aiTaken: (minutes: number) => minutes < 1 ? 'たった今受け取りました' : `${minutes}分前に受け取りました`, aiTakenHint: '途中で止まっていたら、取り戻して渡し直せます',
+  aiPrompt: (command: string, dir: string) => `動画プロット「${dir}」の制作を担当してください。コマンドは ${command} です。まず --help で使い方を確かめ、wait --dir "${dir}" をバックグラウンドで実行して待ってください。版が渡されたら diff の内容だけを動画に反映し、done で納品して、また wait で待ってください。`,
+  copy: 'コピー', copied: 'コピーしました', recall: '取り戻す', restore: '巻き戻す', restoreHint: (to: number, now: number) => `編集中のV${now}の内容を、V${to}のときの状態に戻します。途中の版は残ります`, readOnly: '過去の版は閲覧のみです',
   play: '再生', pause: '停止', speed: '再生速度', speedHint: '左右にドラッグして再生速度を変更（ダブルクリックで1×）', undo: '元に戻す', redo: 'やり直す',
   add: { video: '映像を追加', subtitle: '字幕を追加', audio: '音を追加', instruction: '指示を追加' },
   type: { video: '映像', subtitle: '字幕', audio: '音', instruction: '指示' },
@@ -18,7 +21,7 @@ const ja = {
   toBar: 'このバーへの指示', toRange: 'この区間への指示', write: '指示を書いてEnter',
   done: '対応済み', proposal: '採用しなかったAIの案', blocked: (v: number) => `V${v}では対応できませんでした`, inProgress: (v: number) => `V${v}で対応中`,
   overlap: '他の字幕と重なっています', empty: 'クリックした場所にバーを追加できます', splitRow: 'プレビューの高さ', splitTimeline: 'タイムラインの高さ', splitColumn: '左右の割合', timeline: 'タイムライン',
-  created: (v: number) => `バージョン${v}を作成しました`, showChanges: '最新の版の変更一覧', noChanges: '前の版から変わったところはありません',
+  created: (v: number) => `バージョン${v}を作成しました`, notes: 'リリースノート', notesOf: (v: number) => `V${v}のリリースノート`, noChanges: '前の版から変わったところはありません',
   movedTogether: (n: number) => `${n}本をまとめて移動`, added: '追加', removed: '削除', nothingThere: 'なし',
   fields: {
     text: '内容', material: '素材', type: '種類', font: 'フォント', colors: '色', rules: '決まり', start: '開始', duration: '長さ', 'in.duration': 'イン', 'out.duration': 'アウト', 'in.instruction': '入り方', 'out.instruction': '消え方',
@@ -38,7 +41,10 @@ export type Words = typeof ja;
 const en: Words = {
   untitled: 'untitled.json', fileName: 'File name', menus: { file: 'File', edit: 'Edit', view: 'View', help: 'Help' }, selectAll: 'Select all', tidy: 'Tidy the timeline', chooseVersion: 'Choose a version',
   quality: { draft: 'Draft', final: 'Final' }, draftHint: 'Size of a draft handed to the AI. The final one uses the width and height above',
-  send: 'Hand to AI', working: (v) => `AI is working on V${v}`, recall: 'Take back', restore: 'Rewind', restoreHint: (to, now) => `Gives V${now}, the one being edited, the content of V${to}. The versions in between stay`, readOnly: 'Past versions are read-only',
+  send: 'Hand to AI', aiWaiting: 'AI ready', aiAway: 'AI not connected', aiQueued: (v) => `V${v} not picked up yet`, working: (v) => `AI is working on V${v}`,
+  aiReady: 'It starts as soon as you hand over a version', aiCall: 'Paste this into Claude Code, and it takes the versions you hand over', aiTaken: (minutes) => minutes < 1 ? 'Picked up just now' : `Picked up ${minutes} min ago`, aiTakenHint: 'If it got stuck, take the version back and hand it over again',
+  aiPrompt: (command, dir) => `Please produce the video for the plot in "${dir}". The command is ${command}. Read its --help first, then run wait --dir "${dir}" in the background. When a version is handed over, apply only what diff lists to the video, deliver it with done, and wait again.`,
+  copy: 'Copy', copied: 'Copied', recall: 'Take back', restore: 'Rewind', restoreHint: (to, now) => `Gives V${now}, the one being edited, the content of V${to}. The versions in between stay`, readOnly: 'Past versions are read-only',
   play: 'Play', pause: 'Pause', speed: 'Speed', speedHint: 'Drag sideways to change the speed (double-click for 1×)', undo: 'Undo', redo: 'Redo',
   add: { video: 'Add video', subtitle: 'Add subtitle', audio: 'Add sound', instruction: 'Add instruction' },
   type: { video: 'Video', subtitle: 'Subtitle', audio: 'Sound', instruction: 'Instruction' },
@@ -55,7 +61,7 @@ const en: Words = {
   toBar: 'Instructions for this bar', toRange: 'Instructions for this range', write: 'Write an instruction, then Enter',
   done: 'Done', proposal: 'AI proposal not used', blocked: (v) => `Could not be done in V${v}`, inProgress: (v) => `Being handled in V${v}`,
   overlap: 'Overlaps another subtitle', empty: 'Click anywhere to add a bar', splitRow: 'Preview height', splitTimeline: 'Timeline height', splitColumn: 'Width split', timeline: 'Timeline',
-  created: (v) => `Version ${v} is ready`, showChanges: 'Changes in the newest version', noChanges: 'Nothing changed since the version before',
+  created: (v) => `Version ${v} is ready`, notes: 'Release notes', notesOf: (v) => `Release notes for V${v}`, noChanges: 'Nothing changed since the version before',
   movedTogether: (n) => `${n} bars moved together`, added: 'Added', removed: 'Removed', nothingThere: 'none',
   fields: {
     text: 'Content', material: 'Source', type: 'Kind', font: 'Font', colors: 'Colours', rules: 'Rules', start: 'Start', duration: 'Length', 'in.duration': 'In', 'out.duration': 'Out', 'in.instruction': 'Entrance', 'out.instruction': 'Exit',

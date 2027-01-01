@@ -2,17 +2,16 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PlotDiff } from '../core/diff.ts';
 import { roundTime, type Bar, type BarType, type Plot } from '../core/schema.ts';
 import { endOf, moveBars, overlappingSubtitles, POINT_SPAN, resizeBar, resizeBars, settleLanes, totalDuration } from '../core/timeline.ts';
-import { fitLabel, gridFor, LANE_GAP, laneCount, laneHeight, MIN_BAR_HEIGHT, scrollStep, snapDelta, snapTargets, zoomAt } from '../core/view.ts';
+import { fitLabel, FOOT, gridFor, LANE_GAP, laneCount, laneHeight, MIN_BAR_HEIGHT, RULER, scrollStep, snapDelta, snapTargets, zoomAt } from '../core/view.ts';
 import { barLabel, barText, useApp, useEditorState } from './context.ts';
 import { Icon } from './icons.tsx';
 
-const RULER = 24;
 const PAD = 10;
 const MAX_SCALE = 400;
 const SNAP_PIXELS = 8;
 const DOUBLE_CLICK_MS = 400;
 /** How long a lock has to be held to open. The stylesheet fills the bar in the same time. */
-export const HOLD_MS = 1000;
+export const HOLD_MS = 500;
 /** Room for the horizontal scrollbar. */
 const MIN_LANE = MIN_BAR_HEIGHT + LANE_GAP;
 export const TYPES: BarType[] = ['video', 'subtitle', 'audio', 'instruction'];
@@ -86,9 +85,9 @@ export function Timeline({ plot, diff, onLanes, onCreate, onSelectBar }: Props) 
   // Lanes keep their height while dragging, or the bars would move under the pointer.
   const lanes = drag ? drag.lanes : laneCount(bars);
   useLayoutEffect(() => onLanes(lanes), [onLanes, lanes]);
-  const lane = laneHeight(size.height - RULER, lanes);
+  const lane = laneHeight(size.height - RULER - FOOT, lanes);
   // Left to the browser, the scrollbar would flash while the height is dragged: the lanes follow one frame later.
-  const scrolls = RULER + MIN_LANE * (lanes + 1) > size.height;
+  const scrolls = RULER + MIN_LANE * (lanes + 1) + FOOT > size.height;
   const width = Math.max(size.width, total * px + PAD * 2 + (scale === null ? 0 : size.width * 0.4));
 
   useLayoutEffect(() => {
@@ -335,12 +334,23 @@ export function Timeline({ plot, diff, onLanes, onCreate, onSelectBar }: Props) 
     onFocus: (e: React.FocusEvent) => { if (e.target.matches(':focus-visible') && !selection.includes(bar.id)) editor.select([bar.id]); },
   });
   const points = bars.filter((bar) => bar.duration === 0);
+  const labels = lines.filter((line) => line.thick || labelsAll).map(({ t, x, thick: major }) => <span key={t} className={major ? 'major' : ''} style={{ left: x }}>{Number(t.toFixed(1))}</span>);
+  /** Pressing or dragging on the seconds moves the playhead. */
+  const seconds = {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      seek(e);
+    },
+    onPointerMove: (e: React.PointerEvent) => { if (e.buttons && e.currentTarget.hasPointerCapture(e.pointerId)) seek(e); },
+  };
 
   return (
     <section className="tl" aria-label={words.timeline}>
       <div className="scroller" ref={scroller} style={{ overflowX: scale === null ? 'hidden' : 'auto', overflowY: scrolls ? 'auto' : 'hidden' }}
         onScroll={(e) => setScreen(Math.floor(e.currentTarget.scrollLeft / Math.max(1, size.width)))}>
-        <div className="canvas" ref={canvas} style={{ width, height: RULER + lane * (lanes + 1), cursor: drag ? CURSORS[drag.grip] : undefined }}
+        <div className="canvas" ref={canvas} style={{ width, height: RULER + lane * (lanes + 1) + FOOT, cursor: drag ? CURSORS[drag.grip] : undefined }}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             const { x, y } = local(e);
@@ -356,21 +366,15 @@ export function Timeline({ plot, diff, onLanes, onCreate, onSelectBar }: Props) 
           onPointerUp={() => (live.current || hold.current ? endDrag() : endMarquee())}
           onLostPointerCapture={endDrag}>
           {lines.map((line) => <i key={line.t} className={line.thick ? 'line thick' : 'line'} style={{ left: line.x }} />)}
-          <div className="ruler"
-            onPointerDown={(e) => {
-              if (e.button !== 0) return;
-              e.stopPropagation();
-              e.currentTarget.setPointerCapture(e.pointerId);
-              seek(e);
-            }}
-            onPointerMove={(e) => { if (e.buttons && e.currentTarget.hasPointerCapture(e.pointerId)) seek(e); }}>
-            {lines.filter((line) => line.thick || labelsAll).map(({ t, x, thick: major }) => <span key={t} className={major ? 'major' : ''} style={{ left: x }}>{Number(t.toFixed(1))}</span>)}
+          <div className="ruler" {...seconds}>
+            {labels}
             {points.map((bar) => (
               <div key={bar.id} className={`pin-head ${classes(bar)}`} style={{ left: PAD + bar.start * px }} {...handlers(bar)}>
                 <span><Icon name={bar.locked ? 'lock' : bar.type} size={11} /></span>
               </div>
             ))}
           </div>
+          <div className="ruler foot" {...seconds}>{labels}</div>
           {points.map((bar) => (
             <div key={bar.id} className={`pin ${classes(bar)}`} style={{ left: PAD + bar.start * px, top: RULER, height: (bar.lane + 1) * lane - LANE_GAP / 2 }}>
               <button className="pin-label" style={{ height: lane - LANE_GAP }} {...handlers(bar)}>{barLabel(bar, words)}</button>

@@ -9,6 +9,9 @@ export const scrollStep = (deltaX: number, deltaY: number, shift: boolean): { x:
   return sideways ? { x: deltaX, y: 0 } : { x: 0, y: deltaY };
 };
 
+/** Heights of the seconds above and below the lanes. */
+export const RULER = 24;
+export const FOOT = 20;
 export const LANE_GAP = 3;
 export const MIN_BAR_HEIGHT = 41;
 

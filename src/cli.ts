@@ -59,9 +59,17 @@ function versionNumber(value: string): number {
 const openStore = () => Store.open(values.dir ?? '.');
 
 async function waitForHandoff(store: Store): Promise<number> {
+  const leave = () => process.exit(130);
+  process.once('SIGINT', leave).once('SIGTERM', leave).once('exit', () => store.setWaiting(false));
   for (let version = store.pending(); ; ) {
-    if (version !== null) return version;
-    while (!existsSync(store.signal)) await new Promise((done) => setTimeout(done, 1000));
+    if (version !== null) {
+      store.receive(version);
+      return version;
+    }
+    while (!existsSync(store.signal)) {
+      store.setWaiting(true);
+      await new Promise((done) => setTimeout(done, 1000));
+    }
     version = store.pending();
     if (version === null) rmSync(store.signal, { force: true });
   }
@@ -72,7 +80,7 @@ async function serve(store: Store): Promise<void> {
   const built = import.meta.url.endsWith('.ts') ? '../dist/web' : './web';
   const webRoot = fileURLToPath(new URL(built, import.meta.url));
   if (!existsSync(webRoot)) throw new StoreError('The editor is not built yet. Run: npm run build');
-  const server = createPlotServer(store, webRoot);
+  const server = createPlotServer(store, webRoot, `node "${process.argv[1]}"`);
   const first = Number(values.port);
   for (let port = first; ; port++) {
     try {
@@ -115,6 +123,8 @@ async function main(): Promise<void> {
       const store = openStore();
       const version = argument ? versionNumber(argument) : (store.pending() ?? undefined);
       const diff = store.diff(version);
+      // Reading it is taking it, also without having waited.
+      if (version !== undefined) store.receive(version);
       return print(values.json ? diff : formatDiff(diff, values.lang === 'ja' ? 'ja' : 'en'));
     }
     case 'show':

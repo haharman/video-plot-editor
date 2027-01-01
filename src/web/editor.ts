@@ -1,6 +1,7 @@
 import { importPlot, rebase } from '../core/merge.ts';
 import { newId, type Bar, type BarType, type Plot, type Quality } from '../core/schema.ts';
 import { POINT_SPAN, settleLanes } from '../core/timeline.ts';
+import type { AiStatus } from '../core/status.ts';
 import { StaleSave, type Backend, type RemoteState } from './backend.ts';
 
 export interface EditorState {
@@ -14,11 +15,12 @@ export interface EditorState {
   /** A past version being looked at. null: the draft. */
   viewing: Plot | null;
   /** The version that just arrived and the one before it, until the human closes the list of changes. */
-  report: { before: Plot | null; after: Plot } | null;
+  report: { before: Plot | null; after: Plot; reopened?: boolean } | null;
   selection: string[];
   canUndo: boolean;
   canRedo: boolean;
   error: string | null;
+  ai: AiStatus;
 }
 
 const EMPTY: Plot = {
@@ -32,7 +34,7 @@ const MERGE_WINDOW = 1000;
 export class Editor {
   state: EditorState = {
     ready: false, draft: EMPTY, pending: null, pendingPlot: null, base: null, viewing: null, report: null,
-    selection: [], canUndo: false, canRedo: false, error: null,
+    selection: [], canUndo: false, canRedo: false, error: null, ai: { waiting: false, received: null, command: '', dir: '' },
   };
   readonly backend: Backend;
   private readonly listeners = new Set<() => void>();
@@ -64,7 +66,7 @@ export class Editor {
   start(): () => void {
     const refresh = () => void this.enqueue(async () => this.receive(await this.backend.load()));
     refresh();
-    const stop = this.backend.subscribe(refresh);
+    const stop = this.backend.subscribe(refresh, (ai) => this.set({ ai }));
     return () => {
       stop();
       clearTimeout(this.timer);
@@ -149,13 +151,14 @@ export class Editor {
 
   closeReport = (): void => this.set({ report: null });
 
-  /** Opens the list of changes for the newest video again. */
+  /** Opens the release notes: of the version on screen, or of the newest one. */
   openReport = async (): Promise<void> => {
-    const { base, draft } = this.state;
-    if (!base) return;
-    const earlier = draft.renders.map((render) => render.version).filter((version) => version < base.version);
+    const { base, draft, viewing } = this.state;
+    const after = viewing ?? base;
+    if (!after) return;
+    const earlier = draft.renders.map((render) => render.version).filter((version) => version < after.version);
     try {
-      this.set({ report: { before: earlier.length ? await this.backend.version(Math.max(...earlier)) : null, after: base } });
+      this.set({ report: { before: earlier.length ? await this.backend.version(Math.max(...earlier)) : null, after, reopened: true } });
     } catch (error) {
       this.set({ error: (error as Error).message });
     }

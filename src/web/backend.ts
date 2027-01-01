@@ -1,3 +1,4 @@
+import type { AiStatus } from '../core/status.ts';
 import type { Plot, Quality } from '../core/schema.ts';
 
 export interface RemoteState {
@@ -16,8 +17,8 @@ export interface Backend {
   handOff(revision: string, quality: Quality): Promise<RemoteState>;
   recall(): Promise<RemoteState>;
   version(version: number): Promise<Plot>;
-  /** Calls back whenever the plot may have changed elsewhere. Returns the way to stop. */
-  subscribe(onChange: () => void): () => void;
+  /** Calls back whenever the plot may have changed elsewhere, and with every change of what the AI is doing. Returns the way to stop. */
+  subscribe(onChange: () => void, onAi: (status: AiStatus) => void): () => void;
   mediaUrl(path: string): string;
 }
 
@@ -38,9 +39,10 @@ export const localServer: Backend = {
   handOff: (revision, quality) => call('POST', '/api/handoff', { revision, quality }),
   recall: () => call('POST', '/api/recall', {}),
   version: (version) => call('GET', `/api/versions/${version}`),
-  subscribe(onChange) {
+  subscribe(onChange, onAi) {
     const events = new EventSource('/api/events');
     events.addEventListener('change', onChange);
+    events.addEventListener('ai', (e) => onAi(JSON.parse((e as MessageEvent<string>).data)));
     // Also after a dropped connection: something may have happened in between.
     events.addEventListener('open', onChange);
     return () => events.close();

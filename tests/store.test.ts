@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { request } from 'node:http';
@@ -119,6 +119,38 @@ interface Reply {
   text: string;
   headers: Record<string, unknown>;
 }
+
+test('the AI leaves a trace when it waits and when it takes a version', () => {
+  expect(store.aiStatus()).toEqual({ waiting: false, received: null });
+  store.setWaiting(true);
+  expect(store.aiStatus().waiting).toBe(true);
+  // A killed `plot wait` cannot say goodbye, but its last sign of life grows old.
+  const old = new Date(Date.now() - 60_000);
+  utimesSync(join(dir, '.plot/waiting'), old, old);
+  expect(store.aiStatus().waiting).toBe(false);
+  store.setWaiting(true);
+  store.setWaiting(false);
+  expect(store.aiStatus().waiting).toBe(false);
+
+  store.import(first());
+  store.receive(1);
+  expect(store.aiStatus().received).toBeNull(); // Nothing was handed over yet.
+  store.handOff();
+  expect(store.aiStatus().received).toBeNull();
+  store.receive(1);
+  const { received } = store.aiStatus();
+  expect(received).toMatchObject({ version: 1 });
+  store.receive(1);
+  expect(store.aiStatus().received).toEqual(received);
+  store.recall();
+  expect(store.aiStatus().received).toBeNull();
+
+  store.handOff();
+  store.receive(1);
+  store.finish(report(1, answered));
+  expect(store.aiStatus().received).toBeNull();
+  expect(git('status', '--short')).not.toContain('.plot');
+});
 
 test('the server saves, reports conflicts, streams ranges and turns other origins away', async () => {
   store.import(first());

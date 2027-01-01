@@ -118,7 +118,7 @@ export function Menus({ settings, onSettings }: Props) {
     ),
     view: () => (
       <>
-        {item(words.showChanges, () => void editor.openReport(), { off: !base })}
+        {item(words.notes, () => void editor.openReport(), { off: !base })}
         <hr />
         {(Object.keys(words.colors) as (keyof Colors)[]).map((key) => (
           <div key={key} className="colors" role="group" aria-label={words.colors[key]}>

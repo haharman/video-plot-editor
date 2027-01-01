@@ -1,7 +1,8 @@
-/** Fixed heights in pixels: the strip with the play button, and the thinnest usable timeline parts. */
+import { FOOT, LANE_GAP, MIN_BAR_HEIGHT, RULER } from './view.ts';
+
+/** Height of the strip with the play button, in pixels. */
 export const DECK = 28;
-const RULER = 24;
-const LANE = 44;
+const LANE = MIN_BAR_HEIGHT + LANE_GAP;
 const SCROLLBAR = 12;
 
 /** Below these the input panel is hard to use, above those more room brings nothing. */
@@ -83,7 +84,7 @@ const NOTHING: Chosen = { top: null, left: null, preview: null, timeline: null }
 /** Arranges the screen so that the video and the input panel both get the most out of it. `present` is kept when the gain is small. */
 export function arrange(screen: Screen, chosen: Chosen = NOTHING, present?: boolean): Layout {
   const room = screen.height - screen.header - DECK;
-  const wanted = Math.round(clamp(RULER + LANE * Math.max(3, screen.lanes + 1) + SCROLLBAR, TIMELINE_MIN, Math.max(TIMELINE_MIN, room * 0.42)));
+  const wanted = Math.round(clamp(RULER + LANE * Math.max(3, screen.lanes + 1) + FOOT + SCROLLBAR, TIMELINE_MIN, Math.max(TIMELINE_MIN, room * 0.42)));
   // Dragging a border must not turn the screen around, so the choice is made as if none had been.
   const [a, b] = [beside(screen, room, wanted, NOTHING).score, stacked(screen, room, wanted, NOTHING).score];
   const isBeside = a * (present === true ? MARGIN : 1) >= b * (present === false ? MARGIN : 1);

@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { extname, join, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import { PlotSchema, QualitySchema, ReportSchema } from '../core/schema.ts';
+import type { AiStatus } from '../core/status.ts';
 import { StaleError, StoreError, type Store } from './store.ts';
 
 const TYPES: Record<string, string> = {
@@ -94,8 +95,18 @@ function sendFile(req: IncomingMessage, res: ServerResponse, path: string): void
   stream.pipe(res);
 }
 
-export function createPlotServer(store: Store, webRoot: string): Server {
+/** `command` is how `plot` is called here. The editor shows it to the human, for telling Claude Code. */
+export function createPlotServer(store: Store, webRoot: string, command = 'plot'): Server {
   const listeners = new Set<ServerResponse>();
+  const aiEvent = () => `event: ai\ndata: ${JSON.stringify({ ...store.aiStatus(), command, dir: store.dir } satisfies AiStatus)}\n\n`;
+  let lastAi = '';
+  // The AI leaves its traces in files that are touched all the time, so only real changes are passed on.
+  const observer = setInterval(() => {
+    if (!listeners.size) return;
+    const now = aiEvent();
+    if (now !== lastAi) listeners.forEach((res) => res.write(now));
+    lastAi = now;
+  }, 500);
   let timer: NodeJS.Timeout | undefined;
   // Covers saves by this server, the command line, and edits by hand alike.
   const watcher = watch(store.dir, (_, name) => {
@@ -126,7 +137,7 @@ export function createPlotServer(store: Store, webRoot: string): Server {
     if (route === 'POST /api/finish') return json(res, 200, store.finish(await body(req, ReportSchema)));
     if (version) return json(res, 200, store.version(Number(version[1])));
     if (route === 'GET /api/events') {
-      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).write(': connected\n\n');
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).write(`: connected\n\n${aiEvent()}`);
       listeners.add(res);
       res.on('close', () => listeners.delete(res));
       return;
@@ -160,6 +171,7 @@ export function createPlotServer(store: Store, webRoot: string): Server {
   server.on('close', () => {
     watcher.close();
     clearTimeout(timer);
+    clearInterval(observer);
   });
   return server;
 }
