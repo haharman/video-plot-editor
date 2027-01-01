@@ -45,7 +45,7 @@ body { overflow: hidden; }
 
 /* Header */
 header { position: relative; z-index: 15; display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: 0 6px; padding: 0 8px; min-height: 32px; background: var(--screen); border-bottom: 1px solid var(--line); white-space: nowrap; }
-.app-icon { width: 18px; height: 18px; flex: none; }
+.app-icon { width: 20px; height: 20px; flex: none; background: #fff; mask: url(../../icon.svg) center / contain no-repeat; }
 .side { display: flex; align-items: center; gap: 6px; }
 .side.end { justify-content: flex-end; }
 .title { field-sizing: content; min-width: 2em; max-width: 300px; padding: 3px 4px; border-radius: 3px; text-overflow: ellipsis; }

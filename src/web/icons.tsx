@@ -24,13 +24,8 @@ const PATHS = {
   pause: 'M4.800 3v8M9.200 3v8',
 } as const;
 
-/** The app's own mark, in the accent colour. `icon.svg` is the same for the browser tab. */
-export const AppIcon = () => (
-  <svg className="app-icon" viewBox="0 0 24 24" aria-hidden="true">
-    <rect width="24" height="24" rx="4" fill="var(--accent)" />
-    <path d="M4 5h9v4H4zM9 10h11v4H9zM6 15h8v4H6z" fill="var(--on-accent)" />
-  </svg>
-);
+/** The app's own mark, from the same icon.svg as in the browser tab. */
+export const AppIcon = () => <i className="app-icon" aria-hidden="true" />;
 
 export type IconName = keyof typeof PATHS;
 

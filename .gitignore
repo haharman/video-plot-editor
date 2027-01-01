@@ -3,3 +3,5 @@ dist/
 *.log
 .demo/
 .claude/launch.json
+# The drawing behind icon.svg, and the lock while it is open
+icon.af*
