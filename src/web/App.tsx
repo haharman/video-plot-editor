@@ -5,6 +5,7 @@ import { moveBars, POINT_SPAN, sameScene, settleLanes, totalDuration } from '../
 import { AppContext, useApp, useEditorState } from './context.ts';
 import { Deck } from './Deck.tsx';
 import type { Editor } from './editor.ts';
+import { jsonName } from './filename.ts';
 import { Header } from './Header.tsx';
 import { WORDS } from './i18n.ts';
 import { Inspector } from './Inspector.tsx';
@@ -51,7 +52,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
   const diff = useMemo(() => (viewing ? null : diffPlots(base, draft)), [viewing, base, draft]);
   const total = totalDuration(plot.bars);
   useEffect(() => player.setDuration(total), [player, total]);
-  useEffect(() => void (document.title = draft.title ? `${draft.title} - video-plot-editor` : 'video-plot-editor'), [draft.title]);
+  useEffect(() => void (document.title = draft.title ? `${jsonName(draft.title)} - video-plot-editor` : 'video-plot-editor'), [draft.title]);
 
   async function view(version: number | null) {
     const from = editor.shown.bars;

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { PlotSchema } from '../core/schema.ts';
+import { useState } from 'react';
 import { useApp, useEditorState } from './context.ts';
-import { Icon } from './icons.tsx';
-import { SWATCHES, type Settings } from './settings.ts';
+import { baseName, jsonName } from './filename.ts';
+import icon from './icon.svg';
+import { Menus } from './Menus.tsx';
+import type { Settings } from './settings.ts';
 
 const SHOWN_VERSIONS = 3;
 
@@ -15,14 +16,15 @@ interface Props {
 
 export function Header({ settings, onSettings, onView, onRestore }: Props) {
   const { editor, words } = useApp();
-  const { draft, viewing, pending, canUndo, canRedo } = useEditorState();
+  const { draft, viewing, pending } = useEditorState();
   const finished = draft.renders.map((render) => render.version).sort((a, b) => a - b);
   const older = finished.slice(0, -SHOWN_VERSIONS);
 
   return (
     <header>
-      <input className="title" aria-label={words.untitled} placeholder={words.untitled} value={draft.title} disabled={viewing !== null}
-        onChange={(e) => editor.edit((plot) => ({ ...plot, title: e.target.value }), 'title')} />
+      <img className="app-icon" src={icon} alt="" />
+      <FileName />
+      <Menus settings={settings} onSettings={onSettings} />
       <div className="seg versions">
         {older.length > 0 && (
           <select aria-label={words.older} className={viewing && older.includes(viewing.version) ? 'on' : ''}
@@ -38,11 +40,6 @@ export function Header({ settings, onSettings, onView, onRestore }: Props) {
         ))}
         <button className={viewing ? '' : 'on'} aria-pressed={!viewing} onClick={() => onView(null)}>v{draft.version} {words.draft}</button>
       </div>
-      <div className="tools end">
-        <button className="tool" title={words.undo} aria-label={words.undo} disabled={!canUndo || viewing !== null} onClick={editor.undo}><Icon name="undo" size={14} /></button>
-        <button className="tool" title={words.redo} aria-label={words.redo} disabled={!canRedo || viewing !== null} onClick={editor.redo}><Icon name="redo" size={14} /></button>
-        <Menu settings={settings} onSettings={onSettings} />
-      </div>
       {viewing ? (
         <button className="send" onClick={onRestore}>{words.restore}</button>
       ) : pending !== null ? (
@@ -54,82 +51,27 @@ export function Header({ settings, onSettings, onView, onRestore }: Props) {
   );
 }
 
-function Menu({ settings, onSettings }: Pick<Props, 'settings' | 'onSettings'>) {
+/** The document's name, always shown as a .json file. While typing it stays as typed. */
+function FileName() {
   const { editor, words } = useApp();
-  const { base } = useEditorState();
-  const [open, setOpen] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const root = useRef<HTMLDivElement>(null);
-  const file = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    addEventListener('pointerdown', close);
-    addEventListener('keydown', close);
-    return () => {
-      removeEventListener('pointerdown', close);
-      removeEventListener('keydown', close);
-    };
-  }, [open]);
-
-  async function read(chosen: File | undefined) {
-    if (!chosen) return;
-    try {
-      const parsed = PlotSchema.safeParse(JSON.parse(await chosen.text()));
-      if (!parsed.success) {
-        const issue = parsed.error.issues[0];
-        throw new Error(issue ? `${[issue.path.join('.'), issue.message].filter(Boolean).join(': ')}` : '');
-      }
-      editor.import(parsed.data);
-      setProblem(null);
-      setOpen(false);
-    } catch (error) {
-      setProblem((error as Error).message);
-    }
-  }
-
-  function save() {
-    const plot = editor.shown;
-    const url = URL.createObjectURL(new Blob([`${JSON.stringify(plot, null, 2)}\n`], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${(plot.title || 'plot').replace(/[\\/:*?"<>|]/g, '_')}-v${plot.version}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
-    setOpen(false);
-  }
-
+  const { draft, viewing } = useEditorState();
+  const [typed, setTyped] = useState<string | null>(null);
   return (
-    <div className="menu" ref={root}>
-      <button className="tool" aria-label={words.menu} title={words.menu} aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="menu" size={14} /></button>
-      {open && (
-        <div className="popover">
-          <button className="row" disabled={!base} onClick={() => { setOpen(false); void editor.openReport(); }}>{words.showChanges}</button>
-          <button className="row" onClick={() => file.current?.click()}>{words.importJson}</button>
-          <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} />
-          {problem !== null && <p className="problem">{words.badFile}<br />{problem}</p>}
-          <button className="row" onClick={save}>{words.exportJson}</button>
-          {(['changeColor', 'lockColor'] as const).map((key) => (
-            <div key={key} className="colors" role="group" aria-label={words[key]}>
-              <span>{words[key]}</span>
-              {SWATCHES.map((color) => (
-                <button key={color} className="swatch" style={{ background: color }} aria-label={color} aria-pressed={settings[key] === color} onClick={() => onSettings({ [key]: color })} />
-              ))}
-              <input type="color" aria-label={words.otherColor} title={words.otherColor} value={settings[key]} onChange={(e) => onSettings({ [key]: e.target.value })} />
-            </div>
-          ))}
-          <div className="colors"><span>{words.language}</span>
-            <div className="seg">{(['ja', 'en'] as const).map((lang) => (
-              <button key={lang} className={settings.lang === lang ? 'on' : ''} onClick={() => onSettings({ lang })}>{lang === 'ja' ? '日本語' : 'English'}</button>
-            ))}</div>
-          </div>
-          <h3>{words.shortcuts}</h3>
-          <dl>{words.keys.map(([key, what]) => <div key={key}><dt>{key}</dt><dd>{what}</dd></div>)}</dl>
-        </div>
-      )}
-    </div>
+    <input className="title" aria-label={words.fileName} title={words.fileName} placeholder={words.untitled} spellCheck={false} disabled={viewing !== null}
+      value={typed ?? jsonName(draft.title)}
+      onFocus={(e) => {
+        const shown = jsonName(draft.title);
+        setTyped(shown);
+        // Like Explorer: the name is selected, the extension is not.
+        const field = e.currentTarget;
+        requestAnimationFrame(() => field.setSelectionRange(0, baseName(shown).length));
+      }}
+      onChange={(e) => {
+        const text = e.target.value;
+        setTyped(text);
+        editor.edit((plot) => ({ ...plot, title: baseName(text) }), 'title');
+      }}
+      onBlur={() => setTyped(null)}
+      onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === 'Escape') && !e.nativeEvent.isComposing) e.currentTarget.blur(); }} />
   );
 }

@@ -1,7 +1,7 @@
 const ja = {
-  untitled: '無題のプロット', draft: '下書き', older: '以前の版',
+  untitled: '無題.json', fileName: 'ファイル名', menus: { file: 'ファイル', edit: '編集', view: '表示', help: 'ヘルプ' }, selectAll: 'すべて選択', draft: '下書き', older: '以前の版',
   send: 'AIに渡す', working: (v: number) => `AIがv${v}を作業中`, recall: '取り戻す', restore: 'この版を下書きに戻す', readOnly: '過去の版は閲覧のみです',
-  play: '再生', pause: '停止', speed: '再生速度', slower: '遅く', faster: '速く', undo: '元に戻す', redo: 'やり直す', menu: 'メニュー',
+  play: '再生', pause: '停止', speed: '再生速度', slower: '遅く', faster: '速く', undo: '元に戻す', redo: 'やり直す',
   add: { video: '映像を追加', subtitle: '字幕を追加', instruction: '指示を追加' },
   type: { video: '映像', subtitle: '字幕', instruction: '指示' },
   newName: { video: '新しい映像', subtitle: '新しい字幕', instruction: '' }, instructionBar: '指示',
@@ -18,7 +18,7 @@ const ja = {
     name: '名前', text: '内容', start: '開始', duration: '長さ', 'in.duration': 'イン', 'out.duration': 'アウト', 'in.instruction': '入り方', 'out.instruction': '消え方',
     title: 'タイトル', width: '幅', height: '高さ', fps: 'fps',
   } as Record<string, string>,
-  changeColor: '変更の色', lockColor: 'ロックの色', otherColor: '他の色', language: '言語', importJson: 'JSONを読み込む', exportJson: 'JSONを書き出す',
+  changeColor: '変更の色', lockColor: 'ロックの色', otherColor: '他の色', language: '言語', importJson: '読み込み…', exportJson: '書き出し',
   badFile: 'このJSONは読み込めません', dismiss: '閉じる', shortcuts: '操作',
   keys: [
     ['Space', '再生・停止'], ['Tab', '仮画面と動画の切り替え'], ['← →', '選んだバーを0.1秒動かす'], [', .', '1コマ移動'], ['[ ]', '再生速度'],
@@ -28,9 +28,9 @@ const ja = {
 export type Words = typeof ja;
 
 const en: Words = {
-  untitled: 'Untitled plot', draft: 'draft', older: 'Older',
+  untitled: 'untitled.json', fileName: 'File name', menus: { file: 'File', edit: 'Edit', view: 'View', help: 'Help' }, selectAll: 'Select all', draft: 'draft', older: 'Older',
   send: 'Hand to AI', working: (v) => `AI is working on v${v}`, recall: 'Take back', restore: 'Restore as draft', readOnly: 'Past versions are read-only',
-  play: 'Play', pause: 'Pause', speed: 'Speed', slower: 'Slower', faster: 'Faster', undo: 'Undo', redo: 'Redo', menu: 'Menu',
+  play: 'Play', pause: 'Pause', speed: 'Speed', slower: 'Slower', faster: 'Faster', undo: 'Undo', redo: 'Redo',
   add: { video: 'Add video', subtitle: 'Add subtitle', instruction: 'Add instruction' },
   type: { video: 'Video', subtitle: 'Subtitle', instruction: 'Instruction' },
   newName: { video: 'New video', subtitle: 'New subtitle', instruction: '' }, instructionBar: 'Instruction',
@@ -47,7 +47,7 @@ const en: Words = {
     name: 'Name', text: 'Content', start: 'Start', duration: 'Length', 'in.duration': 'In', 'out.duration': 'Out', 'in.instruction': 'Entrance', 'out.instruction': 'Exit',
     title: 'Title', width: 'Width', height: 'Height', fps: 'fps',
   },
-  changeColor: 'Colour of changes', lockColor: 'Colour of locks', otherColor: 'Other colour', language: 'Language', importJson: 'Import JSON', exportJson: 'Export JSON',
+  changeColor: 'Colour of changes', lockColor: 'Colour of locks', otherColor: 'Other colour', language: 'Language', importJson: 'Import…', exportJson: 'Export',
   badFile: 'This JSON cannot be imported', dismiss: 'Dismiss', shortcuts: 'Controls',
   keys: [
     ['Space', 'Play or pause'], ['Tab', 'Switch between preview and video'], ['← →', 'Nudge selected bars by 0.1 s'], [', .', 'Step one frame'], ['[ ]', 'Playback speed'],

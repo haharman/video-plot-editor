@@ -30,7 +30,7 @@ node src/cli.ts init my-video
 node src/cli.ts open my-video
 ```
 
-Then open http://localhost:5177. Click an empty spot on the timeline to add a bar; the menu lists the other controls. When a new version arrives, a panel lists every change as before and after on one time scale. The editor is in English and Japanese.
+Then open http://localhost:5177. Click an empty spot on the timeline to add a bar; the Help menu lists the other controls. When a new version arrives, a panel lists every change as before and after on one time scale. The editor is in English and Japanese.
 
 Your project is a plain folder with `plot.json` and its own Git repository. Each version is a Git tag, and video files are left out of Git.
 

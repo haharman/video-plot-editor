@@ -1,0 +1,158 @@
+import { useEffect, useRef, useState } from 'react';
+import { PlotSchema } from '../core/schema.ts';
+import { useApp, useEditorState } from './context.ts';
+import { baseName, downloadName } from './filename.ts';
+import { SWATCHES, type Settings } from './settings.ts';
+
+type Name = 'file' | 'edit' | 'view' | 'help';
+/** In order, with the key that opens each one together with Alt. */
+const MENUS: [Name, string][] = [['file', 'F'], ['edit', 'E'], ['view', 'V'], ['help', 'H']];
+
+interface Props {
+  settings: Settings;
+  onSettings: (change: Partial<Settings>) => void;
+}
+
+/** A Windows-style menu bar: click or Alt+letter opens a menu, then the pointer or the arrow keys move along. */
+export function Menus({ settings, onSettings }: Props) {
+  const { editor, words } = useApp();
+  const { base, viewing, canUndo, canRedo } = useEditorState();
+  const [open, setOpen] = useState<Name | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const file = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const take = () => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      };
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        const hit = MENUS.find(([, letter]) => e.code === `Key${letter}`);
+        if (!hit) return;
+        take();
+        setOpen(open === hit[0] ? null : hit[0]);
+        return;
+      }
+      if (!open) return;
+      if (e.key === 'Escape') {
+        take();
+        setOpen(null);
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        take();
+        const at = MENUS.findIndex(([name]) => name === open) + (e.key === 'ArrowLeft' ? -1 : 1);
+        setOpen(MENUS[(at + MENUS.length) % MENUS.length]![0]);
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        take();
+        const rows = [...(root.current?.querySelectorAll<HTMLButtonElement>('.popover .row:enabled') ?? [])];
+        const at = rows.indexOf(document.activeElement as HTMLButtonElement);
+        rows[e.key === 'ArrowDown' ? (at + 1) % rows.length : (at <= 0 ? rows.length : at) - 1]?.focus();
+      } else if (e.key === 'Backspace' || e.key === 'Delete') {
+        // Not while a menu is open: the bars are out of mind.
+        take();
+      }
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(null);
+    };
+    addEventListener('keydown', onKey, true);
+    addEventListener('pointerdown', onPointer);
+    return () => {
+      removeEventListener('keydown', onKey, true);
+      removeEventListener('pointerdown', onPointer);
+    };
+  }, [open]);
+  useEffect(() => {
+    if (open !== 'file') setProblem(null);
+  }, [open]);
+
+  async function read(chosen: File | undefined) {
+    if (!chosen) return;
+    try {
+      const parsed = PlotSchema.safeParse(JSON.parse(await chosen.text()));
+      if (!parsed.success) {
+        const issue = parsed.error.issues[0];
+        throw new Error(issue ? [issue.path.join('.'), issue.message].filter(Boolean).join(': ') : '');
+      }
+      editor.import({ ...parsed.data, title: baseName(chosen.name) });
+      setOpen(null);
+    } catch (error) {
+      setOpen('file');
+      setProblem((error as Error).message);
+    }
+  }
+
+  function save() {
+    const plot = editor.shown;
+    const url = URL.createObjectURL(new Blob([`${JSON.stringify(plot, null, 2)}\n`], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = downloadName(plot.title);
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const item = (label: string, run: () => void, { off = false, keys = '' } = {}) => (
+    <button className="row" role="menuitem" disabled={off} onClick={() => { setOpen(null); run(); }}><span>{label}</span>{keys && <kbd>{keys}</kbd>}</button>
+  );
+
+  const content: Record<Name, () => React.ReactNode> = {
+    file: () => (
+      <>
+        <button className="row" role="menuitem" disabled={viewing !== null} onClick={() => file.current?.click()}><span>{words.importJson}</span></button>
+        {problem !== null && <p className="problem">{words.badFile}<br />{problem}</p>}
+        {item(words.exportJson, save)}
+      </>
+    ),
+    edit: () => (
+      <>
+        {item(words.undo, editor.undo, { off: !canUndo || viewing !== null, keys: 'Ctrl+Z' })}
+        {item(words.redo, editor.redo, { off: !canRedo || viewing !== null, keys: 'Ctrl+Y' })}
+        <hr />
+        {item(words.selectAll, () => editor.select(editor.shown.bars.map((bar) => bar.id)), { keys: 'Ctrl+A' })}
+      </>
+    ),
+    view: () => (
+      <>
+        {item(words.showChanges, () => void editor.openReport(), { off: !base })}
+        <hr />
+        {(['changeColor', 'lockColor'] as const).map((key) => (
+          <div key={key} className="colors" role="group" aria-label={words[key]}>
+            <span>{words[key]}</span>
+            {SWATCHES.map((color) => (
+              <button key={color} className="swatch" style={{ background: color }} aria-label={color} aria-pressed={settings[key] === color} onClick={() => onSettings({ [key]: color })} />
+            ))}
+            <input type="color" aria-label={words.otherColor} title={words.otherColor} value={settings[key]} onChange={(e) => onSettings({ [key]: e.target.value })} />
+          </div>
+        ))}
+        <div className="colors"><span>{words.language}</span>
+          <div className="seg">{(['ja', 'en'] as const).map((lang) => (
+            <button key={lang} className={settings.lang === lang ? 'on' : ''} onClick={() => onSettings({ lang })}>{lang === 'ja' ? '日本語' : 'English'}</button>
+          ))}</div>
+        </div>
+      </>
+    ),
+    help: () => (
+      <>
+        <h3>{words.shortcuts}</h3>
+        <dl>{words.keys.map(([key, what]) => <div key={key}><dt>{key}</dt><dd>{what}</dd></div>)}</dl>
+      </>
+    ),
+  };
+
+  return (
+    <nav className="menus" role="menubar" ref={root}>
+      {MENUS.map(([name, letter]) => (
+        <div className="menu" key={name}>
+          <button className={open === name ? 'menu-name on' : 'menu-name'} role="menuitem" aria-haspopup="true" aria-expanded={open === name} aria-keyshortcuts={`Alt+${letter}`}
+            onClick={() => setOpen(open === name ? null : name)} onPointerEnter={() => { if (open) setOpen(name); }}>
+            {words.menus[name]}<span className="letter">({letter})</span>
+          </button>
+          {open === name && <div className="popover" role="menu" aria-label={words.menus[name]}>{content[name]()}</div>}
+        </div>
+      ))}
+      <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} />
+    </nav>
+  );
+}
