@@ -6,6 +6,8 @@ export interface Look {
   picture: Box;
   /** Where the sheets lie, and the light falls freely. Everywhere else the glass is frosted, flat and dim. */
   room: Box;
+  /** Where the header ends. The light is stronger in there. */
+  head: number;
   /** One or two sheets of glass. */
   sheets: Box[];
   /** How strongly two sheets pull at each other, in pixels. 0 at rest. */
@@ -15,16 +17,16 @@ export interface Look {
 }
 
 /** Width of the small copy of the picture that the glass is given. */
-export const COPY = 480;
+export const COPY = 800;
 
 const VERTEX = `#version 300 es
 in vec2 corner;
 void main() { gl_Position = vec4(corner, 0, 1); }`;
 
 /*
- * The picture goes on behind the panels, mirrored at its edge. On top lie sheets of glass with a rounded
- * rim: there the surface is steep and bends what is behind it, a little differently for each colour.
- * Towards the middle the glass is frosted and never brighter than text on it can bear.
+ * The picture goes on behind the panels, mirrored at its edge and dim. On top lie sheets of smoked glass with a
+ * rounded rim: there the surface is steep and bends what is behind it, a little differently for each colour.
+ * Inside, the glass is ground and dark, so that text on it can be read over any picture.
  * Outside the panels, behind the header and the timeline, there is only a dim, frosted pane.
  */
 const FRAGMENT = `#version 300 es
@@ -34,6 +36,7 @@ uniform vec2 size;
 uniform float density;
 uniform vec4 picture;
 uniform vec4 room;
+uniform float head;
 uniform vec4 sheets[2];
 uniform int count;
 uniform float pull;
@@ -42,8 +45,8 @@ out vec4 result;
 
 const float RADIUS = 18.0;
 /* Width of the rounded rim, and how high the glass stands. */
-const float RIM = 18.0;
-const float HEIGHT = 30.0;
+const float RIM = 20.0;
+const float HEIGHT = 34.0;
 const float TEXEL = ${COPY.toFixed(1)};
 const vec3 LUMA = vec3(.2126, .7152, .0722);
 
@@ -88,16 +91,24 @@ vec3 under(vec3 c, float ceiling, float vivid) {
   return c * ceiling * (1.0 - exp(-y * 1.1 / ceiling)) / y;
 }
 
+float grain(vec2 at) {
+  return fract(52.9829189 * fract(dot(at, vec2(.06711056, .00583715))));
+}
+
+/* Light that only darkness is around: weaker and paler than in the picture. */
+vec3 pale(vec3 c, float left) { return mix(vec3(dot(c, LUMA)), c, left); }
+
 void main() {
   vec2 p = vec2(gl_FragCoord.x, size.y * density - gl_FragCoord.y) / density;
   /* The picture itself covers its place. */
   vec2 hidden = abs(p - picture.xy - picture.zw * .5) - picture.zw * .5;
   if (max(hidden.x, hidden.y) < -2.0) { result = vec4(0, 0, 0, 1); return; }
   vec2 free = abs(p - room.xy - room.zw * .5) - room.zw * .5;
-  float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+  float noise = grain(gl_FragCoord.xy) - .5;
   if (max(free.x, free.y) > 0.0) {
-    vec3 pane = under(behind(p, 110.0, 16), .021, 1.05) + .0085;
-    result = vec4(pow(pane, vec3(1.0 / 2.2)) + (noise - .5) / 255.0, 1);
+    vec3 wide = behind(p, 110.0, 16);
+    vec3 pane = p.y < head ? under(wide, .021, 1.05) + .0085 : under(wide, .010, .6) + .0085;
+    result = vec4(pow(pane, vec3(1.0 / 2.2)) + noise / 255.0, 1);
     return;
   }
 
@@ -106,9 +117,12 @@ void main() {
   vec3 c = vec3(0);
 
   if (cover < 1.0) {
-    c = behind(p, 5.0, 12);
-    /* The glass hangs just above and throws a shadow. */
-    c *= 1.0 - .5 * exp(-max(field(p - vec2(0, 1)), 0.0) / 2.6);
+    /* The picture shines on the wall beside it, and fades into the dark. */
+    float off = length(max(hidden, 0.0));
+    c = pale(under(behind(p, 9.0, 12), .5, 1.0), .7) * (.05 + .16 * exp(-off / 70.0)) + .003;
+    /* The glass hangs above it: a deep, soft shadow, and a dark line where it nearly touches. */
+    c *= 1.0 - .6 * exp(-max(field(p - vec2(0, 7)), 0.0) / 14.0);
+    c *= 1.0 - .5 * exp(-max(d, 0.0) / 1.6);
   }
   if (cover > 0.0) {
     vec2 e = vec2(.75, 0);
@@ -117,31 +131,41 @@ void main() {
     float t = clamp(-d / RIM, 0.0, 1.0), u = 1.0 - t;
     float rise = max(1.0 - u * u * u * u, 1e-3);
     float slope = min(u * u * u / pow(rise, .75) * HEIGHT / RIM, 6.0);
-    float tilt = atan(slope), depth = pow(rise, .25) * HEIGHT + 10.0;
+    float tilt = atan(slope), depth = pow(rise, .25) * HEIGHT + 14.0;
     /* Snell's law, for a ray that falls straight down. */
-    vec3 bend = tan(tilt - asin(sin(tilt) / vec3(1.46, 1.5, 1.55))) * depth;
-    vec3 glass;
-    if (t < 1.0) {
-      float soft = mix(1.5, 64.0, t * t);
-      glass = vec3(behind(p - n * bend.r, soft, 20).r, behind(p - n * bend.g, soft, 20).g, behind(p - n * bend.b, soft, 20).b);
-    } else glass = behind(p, 64.0, 32);
-    /* Clear at the very edge. From there on it darkens evenly, without a visible border. */
-    float clear = exp(d / 2.8);
-    glass = under(glass, .042 + .4 * clear, 1.12 + .25 * clear) + .012;
+    vec3 bend = tan(tilt - asin(sin(tilt) / vec3(1.47, 1.5, 1.54))) * depth;
+    /* Shapes stay to be made out, as through smoked glass. Only the rim is clear. */
+    float soft = mix(1.0, 16.0, t * t);
+    vec3 through;
+    if (t < 1.0) through = vec3(behind(p - n * bend.r, soft, 16).r, behind(p - n * bend.g, soft, 16).g, behind(p - n * bend.b, soft, 16).b);
+    else through = behind(p, 16.0, 28);
+    /* Dimmed evenly, so that light and dark stay apart. */
+    float clear = exp(d / 4.5);
+    vec3 glass = pale(under(through * mix(.05, .2, clear), mix(.045, .22, clear), 1.0), mix(.5, .8, clear)) + .0065;
 
-    /* Light from the upper left runs along the rim, and leaves again on the far side. */
-    float facing = dot(n, normalize(vec2(-.55, -.84)));
-    float shine = .07 + .95 * pow(max(facing, 0.0), 2.6) + .5 * pow(max(-facing, 0.0), 3.5);
-    float near = light.z * exp(-dot(p - light.xy, p - light.xy) / 16000.0);
-    shine += near * .9;
-    vec3 tone = mix(vec3(1), under(behind(p, 30.0, 8), .8, 1.3) + .2, .25);
-    glass += tone * shine * (.85 * smoothstep(1.4, .2, -d) + .045 * exp(d / 4.0));
-    glass += near * .006;
+    /* What stands around is mirrored where the surface gets steep. */
+    vec3 around = u < .3 ? vec3(0) : pale(under(behind(p + n * 46.0, 26.0, 10), .5, 1.0), .7);
+    glass += around * .07 * pow(u, 6.0);
+
+    /* Light from above: a sheen that fades downwards, and a hairline that only the corners facing it catch. */
+    float below = 1e4;
+    for (int i = 0; i < count; i++) if (abs(p.x - sheets[i].x - sheets[i].z * .5) < sheets[i].z * .5) below = p.y - sheets[i].y;
+    glass += .0085 * exp(-max(below, 0.0) / 75.0);
+    float facing = dot(n, normalize(vec2(-.62, -.78)));
+    float near = light.z * exp(-dot(p - light.xy, p - light.xy) / 14000.0);
+    float line = smoothstep(1.35, .35, -d), inner = exp(-pow((-d - 2.6) / 1.1, 2.0));
+    float shine = .045 + .26 * pow(max(facing, 0.0), 4.0) + .15 * pow(max(-facing, 0.0), 5.0) + near * .16;
+    glass += (vec3(.55) + around * .9) * shine * line;
+    /* The lower edge of the rim, seen through the glass, is darker. */
+    glass *= 1.0 - .22 * inner;
+    glass += (.002 + .012 * pow(abs(facing), 3.0)) * exp(d / 5.0) + near * .0035;
+    /* Ground, not polished. */
+    glass *= 1.0 + .14 * (grain(floor(p * 1.5) + 17.0) - .5) * t;
     c = mix(c, glass, cover);
   }
   c = pow(c, vec3(1.0 / 2.2));
   /* Long, dark gradients would show steps. */
-  result = vec4(c + (noise - .5) / 255.0, 1);
+  result = vec4(c + noise / 255.0, 1);
 }`;
 
 /** Draws the glass. Throws where WebGL 2 is missing. */
@@ -165,7 +189,7 @@ export class Liquid {
     }
     gl.linkProgram(program);
     gl.useProgram(program);
-    for (const name of ['size', 'density', 'picture', 'room', 'sheets', 'count', 'pull', 'light']) this.places[name] = gl.getUniformLocation(program, name);
+    for (const name of ['size', 'density', 'picture', 'room', 'head', 'sheets', 'count', 'pull', 'light']) this.places[name] = gl.getUniformLocation(program, name);
 
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -179,7 +203,7 @@ export class Liquid {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   }
 
-  draw(scene: HTMLCanvasElement, { picture, room, sheets, pull, light }: Look): void {
+  draw(scene: HTMLCanvasElement, { picture, room, head, sheets, pull, light }: Look): void {
     const { gl, canvas, places } = this;
     const { clientWidth: width, clientHeight: height } = canvas;
     // Sharp, but never more than a few million dots.
@@ -199,6 +223,7 @@ export class Liquid {
     gl.uniform1f(places.density!, density);
     gl.uniform4fv(places.picture!, flat(picture));
     gl.uniform4fv(places.room!, flat(room));
+    gl.uniform1f(places.head!, head);
     gl.uniform4fv(places.sheets!, [...flat(first), ...flat(sheets[1] ?? first)]);
     gl.uniform1i(places.count!, sheets.length);
     gl.uniform1f(places.pull!, pull);

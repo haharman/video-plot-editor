@@ -167,7 +167,7 @@ video { width: 100%; height: 100%; display: block; background: #000; }
 .pane.left:has(~ .pane) { flex: 0 0 var(--first); }
 .pane ~ .pane { border-left: 1px solid var(--line); }
 /* Liquid Glass: drawn on one canvas behind everything (liquid.ts). The panes are sheets of it, the header and the timeline
-   frosted panes. Fields, buttons and bars stay as they are in Mono Dark. */
+   frosted panes. Buttons and bars stay as they are in Mono Dark. */
 .app:has(> .glass) { isolation: isolate; --line: rgb(255 255 255 / .1); --grid: rgb(255 255 255 / .055); --grid-strong: rgb(255 255 255 / .15); }
 .glass { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .glass ~ :is(header, .deck, .tl) { background: none; }
@@ -176,6 +176,9 @@ video { width: 100%; height: 100%; display: block; background: #000; }
 .app > .glass ~ .input { gap: 8px; padding: 8px; border: 0; background: none; }
 .glass ~ .input .pane { border: 0; border-radius: 18px; }
 .glass ~ .input .pane.left:has(~ .pane) { flex-basis: calc(var(--first) - 12px); }
+/* Cut into the glass, so that they stand out from it over dark and bright pictures alike. */
+.glass ~ .input .field { background: rgb(0 0 0 / .32); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .055); }
+.glass ~ .input .ask .field { background: none; box-shadow: none; }
 .glass ~ .input .pane .tabs { padding: 2px 8px 0 14px; }
 .glass ~ .input .pane .body { padding-inline: 14px; }
 .glass ~ .input .pane .lock { padding: 6px 14px 11px; }

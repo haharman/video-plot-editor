@@ -105,6 +105,12 @@ async function openBrowser(profile: string) {
     const message = JSON.parse(String(e.data));
     calls.get(message.id)?.(message);
   });
+  let closing = false;
+  socket.addEventListener('close', () => {
+    if (closing) return;
+    console.error(`The browser ended by itself (exit code ${child.exitCode}).`);
+    process.exit(2);
+  });
   let last = 0;
   const send = (method: string, params = {}) => new Promise<any>((done, fail) => {
     calls.set(++last, ({ result, error }) => (error ? fail(new Error(error.message)) : done(result)));
@@ -116,6 +122,7 @@ async function openBrowser(profile: string) {
     return result.value;
   };
   const close = async () => {
+    closing = true;
     const gone = new Promise((done) => child.once('exit', done));
     await send('Browser.close').catch(() => child.kill());
     await gone;
@@ -124,7 +131,7 @@ async function openBrowser(profile: string) {
 }
 
 /** A browser can hang. Then this ends with an error instead of waiting for ever. */
-const LONGEST_MS = 180_000;
+const LONGEST_MS = 90_000;
 
 const root = mkdtempSync(join(tmpdir(), 'plot-layout-'));
 const web = join(root, 'web');

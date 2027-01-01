@@ -22,6 +22,7 @@ export function Glass() {
     const glass = canvas.current;
     const input = glass?.parentElement?.querySelector<HTMLElement>('.input');
     if (!glass || !input) return;
+    const header = glass.parentElement!.querySelector('header');
     let liquid: Liquid;
     try {
       liquid = new Liquid(glass);
@@ -51,6 +52,7 @@ export function Glass() {
       if (!shown) return;
       const picture = box(shown);
       const room = box(input);
+      const head = header ? box(header).height : 0;
       const sheets = [...input.querySelectorAll('.pane')].map(box);
       if (rest.length && sheets.length !== rest.length && !still) [from, parted] = [rest, now];
       rest = sheets;
@@ -75,7 +77,7 @@ export function Glass() {
       const glow = pointer ? 1 : 0;
       light.glow += (glow - light.glow) * ease * 0.7;
       const t = (now - parted) / FLOW_MS;
-      liquid.draw(copy, { picture, room, ...flow(from, sheets, t), light });
+      liquid.draw(copy, { picture, room, head, ...flow(from, sheets, t), light });
 
       const follows = pointer !== null && Math.hypot(pointer.x - origin.left - light.x, pointer.y - origin.top - light.y) > 0.5;
       left--;
