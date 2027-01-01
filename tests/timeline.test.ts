@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { PlotSchema } from '../src/core/schema.ts';
-import { activeBars, moveBars, opacityAt, overlappingSubtitles, resizeBar, sameScene, settleLanes, tidyLanes } from '../src/core/timeline.ts';
+import { activeBars, moveBars, opacityAt, overlappingSubtitles, resizeBar, resizeBars, sameScene, settleLanes, tidyLanes } from '../src/core/timeline.ts';
 import { bars, byId } from './helpers.ts';
 
 const abc = () => bars({ id: 'a', start: 0, duration: 2 }, { id: 'b', start: 2, duration: 2 }, { id: 'c', start: 4, duration: 2 });
@@ -74,6 +74,45 @@ describe('lanes', () => {
   test('points need room too', () => {
     const list = bars({ id: 'a', duration: 0 }, { id: 'b', duration: 0 });
     expect(settleLanes(list, ['b']).map((bar) => bar.lane)).toEqual([0, 1]);
+  });
+});
+
+describe('resizing several bars', () => {
+  // a and b are picked; x lies between them, y and z after them.
+  const list = () => bars(
+    { id: 'a', start: 2, duration: 2, in: { duration: 1 } }, { id: 'x', start: 4, duration: 1, lane: 1 }, { id: 'b', start: 5, duration: 3 },
+    { id: 'y', start: 8, duration: 1 }, { id: 'z', start: 12, duration: 1 },
+  );
+  const spans = (result: ReturnType<typeof bars>) => Object.fromEntries(result.map((bar) => [bar.id, [bar.start, bar.duration]]));
+  const rest = { x: [4, 1], y: [8, 1], z: [12, 1] };
+
+  test('each keeps its place and loses the same amount', () => {
+    expect(spans(resizeBars(list(), ['a', 'b'], 'b', 'end', 7))).toEqual({ ...rest, a: [2, 1], b: [5, 2] });
+    expect(spans(resizeBars(list(), ['a', 'b'], 'a', 'start', 3))).toEqual({ ...rest, a: [3, 1], b: [6, 2] });
+  });
+  test('stops before the shortest vanishes, and at the start of the video', () => {
+    expect(spans(resizeBars(list(), ['a', 'b'], 'b', 'end', 0))).toEqual({ ...rest, a: [2, 0.1], b: [5, 1.1] });
+    expect(spans(resizeBars(list(), ['a', 'b'], 'b', 'start', -9))).toEqual({ ...rest, a: [0, 4], b: [3, 5] });
+    expect(spans(resizeBars(list(), ['a', 'b'], 'a', 'start', -9, { scale: true }))).toMatchObject({ a: [0, 2.67], b: [4, 4] });
+  });
+  test('scaling squeezes places, lengths and fades together, like fast forward', () => {
+    const half = resizeBars(list(), ['a', 'b'], 'b', 'end', 5, { scale: true });
+    expect(spans(half)).toEqual({ ...rest, a: [2, 1], b: [3.5, 1.5] });
+    expect(byId(half, 'a').in.duration).toBe(0.5);
+    // Any edge will do: this one is at 4, two seconds into the group.
+    expect(spans(resizeBars(list(), ['a', 'b'], 'a', 'end', 3, { scale: true }))).toMatchObject({ a: [2, 1], b: [3.5, 1.5] });
+    expect(spans(resizeBars(list(), ['a', 'b'], 'a', 'start', 5, { scale: true }))).toMatchObject({ a: [5, 1], b: [6.5, 1.5] });
+  });
+  test('ripple closes up what comes after the group, and leaves the rest', () => {
+    expect(spans(resizeBars(list(), ['a', 'b'], 'b', 'end', 7, { ripple: true }))).toEqual({ x: [4, 1], a: [2, 1], b: [5, 2], y: [7, 1], z: [11, 1] });
+    expect(spans(resizeBars(list(), ['a', 'b'], 'b', 'end', 5, { scale: true, ripple: true }))).toEqual({ x: [4, 1], a: [2, 1], b: [3.5, 1.5], y: [5, 1], z: [9, 1] });
+  });
+  test('scaling keeps bars that touch touching, and points stay points', () => {
+    const chain = bars({ id: 'a', start: 0, duration: 1 }, { id: 'b', start: 1, duration: 1 }, { id: 'c', start: 2, duration: 1 }, { id: 'p', start: 2, duration: 0, lane: 1 });
+    for (const t of [0.5, 1, 1.7, 2.345, 4.4]) {
+      const [a, b, c, p] = resizeBars(chain, ['a', 'b', 'c', 'p'], 'c', 'end', t, { scale: true });
+      expect([a!.start + a!.duration, b!.start + b!.duration, p!.duration]).toEqual([expect.closeTo(b!.start, 5), expect.closeTo(c!.start, 5), 0]);
+    }
   });
 });
 

@@ -74,6 +74,52 @@ export function resizeBar(bars: Bar[], id: string, edge: 'start' | 'end', t: num
   });
 }
 
+/** The shortest a bar gets while several are resized, so that none of them turns into a point. */
+const SHORTEST = 0.1;
+
+/**
+ * Resizes several bars by dragging one edge of `id`, which is one of them, to time `t`.
+ *
+ * Normally every bar stays where it is and its own edge moves by the same amount, up to the point
+ * where the shortest would vanish. With `scale` the whole group is stretched like a change of
+ * speed: starts, lengths and fades alike, with the far side of the group staying put.
+ * `ripple` carries along the other bars that start at or after the end of the group.
+ */
+export function resizeBars(bars: Bar[], ids: Iterable<string>, id: string, edge: 'start' | 'end', t: number, { scale = false, ripple = false } = {}): Bar[] {
+  const picked = new Set(ids).add(id);
+  const group = bars.filter((bar) => picked.has(bar.id));
+  const target = group.find((bar) => bar.id === id);
+  if (!target) return bars;
+  const from = Math.min(...group.map((bar) => bar.start));
+  const to = Math.max(...group.map(endOf));
+  const grabbed = edge === 'start' ? target.start : endOf(target);
+  const fixed = edge === 'start' ? to : from;
+
+  let resize: (bar: Bar) => Bar;
+  if (scale && grabbed !== fixed) {
+    // The group must not pass its fixed side, nor the start of the video.
+    const factor = Math.min(Math.max(0.01, (t - fixed) / (grabbed - fixed)), edge === 'start' && from < fixed ? fixed / (fixed - from) : Infinity);
+    const at = (time: number) => roundTime(fixed + (time - fixed) * factor);
+    resize = (bar) => {
+      const start = at(bar.start);
+      const duration = bar.duration === 0 ? 0 : Math.max(0.01, roundTime(at(endOf(bar)) - start));
+      const fade = (side: 'in' | 'out') => ({ ...bar[side], duration: roundTime(bar[side].duration * factor) });
+      return fitFades({ ...bar, start, duration, in: fade('in'), out: fade('out') });
+    };
+  } else {
+    const lengths = group.filter((bar) => bar.duration > 0).map((bar) => bar.duration);
+    const spare = Math.max(0, Math.min(...lengths) - SHORTEST);
+    const grow = Math.max(-spare, edge === 'start' ? Math.min(from, grabbed - t) : t - grabbed);
+    resize = (bar) => {
+      const duration = roundTime(Math.max(0, bar.duration + grow));
+      return fitFades({ ...bar, duration, start: edge === 'start' ? roundTime(endOf(bar) - duration) : bar.start });
+    };
+  }
+  const resized = new Map(group.map((bar) => [bar.id, resize(bar)]));
+  const shift = Math.max(...[...resized.values()].map(endOf)) - to;
+  return bars.map((bar) => resized.get(bar.id) ?? (ripple && bar.start >= to ? { ...bar, start: roundTime(bar.start + shift) } : bar));
+}
+
 /**
  * Gives each of `ids` the first free lane at or below its own, adding a lane when none is free,
  * then drops lanes that ended up empty. `minSpan` is the room a point needs to stay clickable.

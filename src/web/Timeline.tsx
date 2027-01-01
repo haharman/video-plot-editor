@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PlotDiff } from '../core/diff.ts';
 import { roundTime, type Bar, type BarType, type Plot } from '../core/schema.ts';
-import { endOf, moveBars, overlappingSubtitles, POINT_SPAN, resizeBar, settleLanes, totalDuration } from '../core/timeline.ts';
+import { endOf, moveBars, overlappingSubtitles, POINT_SPAN, resizeBar, resizeBars, settleLanes, totalDuration } from '../core/timeline.ts';
 import { gridFor, LANE_GAP, laneCount, laneHeight, MIN_BAR_HEIGHT, scrollStep, snapDelta, snapTargets, zoomAt } from '../core/view.ts';
 import { barLabel, useApp, useEditorState } from './context.ts';
 import { Icon } from './icons.tsx';
@@ -32,6 +32,8 @@ interface Drag {
   moved: boolean;
   /** Clicking one of several selected bars narrows the selection, unless it turns into a drag. */
   narrow: boolean;
+  /** Pressed with Ctrl: without a drag this takes the bar out of the selection. */
+  toggle: boolean;
 }
 interface Marquee {
   x0: number;
@@ -192,16 +194,19 @@ export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
     if (e.button !== 0) return;
     e.stopPropagation();
     onSelectBar();
-    if (e.ctrlKey || e.metaKey) {
+    const grip = ((e.target as HTMLElement).closest<HTMLElement>('[data-grip]')?.dataset.grip ?? 'move') as Grip;
+    const isEdge = grip === 'start' || grip === 'end';
+    // On an edge of a selected bar, Ctrl may be the beginning of scaling the selection.
+    const toggle = e.ctrlKey || e.metaKey;
+    if (toggle && !(isEdge && selection.includes(bar.id) && !viewing && !bar.locked)) {
       editor.select(selection.includes(bar.id) ? selection.filter((id) => id !== bar.id) : [...selection, bar.id]);
       return;
     }
     const last = pressed.current;
-    pressed.current = { id: bar.id, at: e.timeStamp, x: e.clientX, y: e.clientY };
+    pressed.current = { id: toggle ? '' : bar.id, at: e.timeStamp, x: e.clientX, y: e.clientY };
     if (last.id === bar.id && e.timeStamp - last.at < DOUBLE_CLICK_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 5) player.seek(bar.start);
     const kept = selection.includes(bar.id);
-    const grip = ((e.target as HTMLElement).closest<HTMLElement>('[data-grip]')?.dataset.grip ?? 'move') as Grip;
-    const ids = kept && grip === 'move' ? selection : [bar.id];
+    const ids = kept && (isEdge || grip === 'move') ? selection : [bar.id];
     if (!kept) editor.select([bar.id]);
     if (viewing) return;
     // Not the bar itself: a bar turns into a pin and back while its length changes.
@@ -216,7 +221,7 @@ export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
       return;
     }
     const movable = ids.filter((id) => !bars.find((b) => b.id === id)?.locked);
-    live.current = { grip, bar, ids: movable, origin: bars, ...local(e), lanes: laneCount(bars), key: `drag:${Date.now()}`, moved: false, narrow: kept && selection.length > 1 };
+    live.current = { grip, bar, ids: movable, origin: bars, ...local(e), lanes: laneCount(bars), key: `drag:${Date.now()}`, moved: false, narrow: kept && selection.length > 1, toggle };
   }
 
   function stopHold() {
@@ -254,8 +259,11 @@ export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
       next = moveBars(d.origin, d.ids, snap(edges, moving), ripple).map((b) => (d.ids.includes(b.id) ? { ...b, lane: b.lane + laneDelta } : b));
     } else if (d.grip === 'start' || d.grip === 'end') {
       const edge = d.grip === 'start' ? bar.start : endOf(bar);
-      const moving = new Set([bar.id, ...(ripple ? d.origin.filter((b) => b.start >= endOf(bar)).map((b) => b.id) : [])]);
-      next = resizeBar(d.origin, bar.id, d.grip, edge + snap([edge], moving), ripple);
+      const scale = e.ctrlKey || e.metaKey;
+      const end = Math.max(...d.origin.filter((b) => d.ids.includes(b.id)).map(endOf));
+      const moving = new Set([...d.ids, ...(ripple ? d.origin.filter((b) => b.start >= end).map((b) => b.id) : [])]);
+      const to = edge + snap([edge], moving);
+      next = scale || d.ids.length > 1 ? resizeBars(d.origin, d.ids, bar.id, d.grip, to, { scale, ripple }) : resizeBar(d.origin, bar.id, d.grip, to, ripple);
     } else {
       const side = d.grip;
       const other = bar[side === 'in' ? 'out' : 'in'].duration;
@@ -273,7 +281,8 @@ export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
     setDrag(null);
     if (!d) return;
     if (!d.moved) {
-      if (d.narrow) editor.select([d.bar.id]);
+      if (d.toggle) editor.select(selection.filter((id) => id !== d.bar.id));
+      else if (d.narrow) editor.select([d.bar.id]);
       return;
     }
     const before = new Map(d.origin.map((b) => [b.id, b]));

@@ -24,7 +24,7 @@ const ja = {
   badFile: 'このJSONは読み込めません', dismiss: '閉じる', shortcuts: '操作',
   keys: [
     ['Space', '再生・停止'], ['Tab', '仮画面と動画の切り替え'], ['← →', '選んだバーを0.1秒動かす'], [', .', '1コマ移動'], ['[ ]', '再生速度'],
-    ['Shift+ドラッグ', '後ろのバーも一緒に動かす'], ['Alt+ドラッグ', '吸着しない'], ['Ctrl+クリック', '複数選択'], ['ダブルクリック', 'バーの始まりへ再生位置を移動'], ['長押し', 'ロックを解除'], ['Ctrl+スクロール、ピンチ', '縮尺を変える'], ['Shift+スクロール、横スワイプ', '横に動かす'], ['Ctrl+Z / Ctrl+Y', '元に戻す・やり直す'], ['Backspace', '削除'],
+    ['Shift+ドラッグ', '後ろのバーも一緒に動かす'], ['Alt+ドラッグ', '吸着しない'], ['Ctrl+クリック', '複数選択'], ['端をドラッグ', '選んだバーをその場で伸縮'], ['Ctrl+端をドラッグ', '選んだバー全体の縮尺を変える'], ['ダブルクリック', 'バーの始まりへ再生位置を移動'], ['長押し', 'ロックを解除'], ['Ctrl+スクロール、ピンチ', '縮尺を変える'], ['Shift+スクロール、横スワイプ', '横に動かす'], ['Ctrl+Z / Ctrl+Y', '元に戻す・やり直す'], ['Backspace', '削除'],
   ],
 };
 export type Words = typeof ja;
@@ -55,7 +55,7 @@ const en: Words = {
   badFile: 'This JSON cannot be imported', dismiss: 'Dismiss', shortcuts: 'Controls',
   keys: [
     ['Space', 'Play or pause'], ['Tab', 'Switch between preview and video'], ['← →', 'Nudge selected bars by 0.1 s'], [', .', 'Step one frame'], ['[ ]', 'Playback speed'],
-    ['Shift+drag', 'Move everything after it too'], ['Alt+drag', 'Do not snap'], ['Ctrl+click', 'Select several'], ['Double click', 'Go to the start of a bar'], ['Long press', 'Unlock a bar'], ['Ctrl+scroll, pinch', 'Zoom the timeline'], ['Shift+scroll, sideways swipe', 'Scroll sideways'], ['Ctrl+Z / Ctrl+Y', 'Undo and redo'], ['Backspace', 'Delete'],
+    ['Shift+drag', 'Move everything after it too'], ['Alt+drag', 'Do not snap'], ['Ctrl+click', 'Select several'], ['Drag an edge', 'Resize the selected bars in place'], ['Ctrl+drag an edge', 'Scale the selection as a whole'], ['Double click', 'Go to the start of a bar'], ['Long press', 'Unlock a bar'], ['Ctrl+scroll, pinch', 'Zoom the timeline'], ['Shift+scroll, sideways swipe', 'Scroll sideways'], ['Ctrl+Z / Ctrl+Y', 'Undo and redo'], ['Backspace', 'Delete'],
   ],
 };
 
