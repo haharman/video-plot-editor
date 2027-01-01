@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { diffPlots } from '../core/diff.ts';
+import { arrange } from '../core/layout.ts';
 import type { BarType } from '../core/schema.ts';
 import { moveBars, POINT_SPAN, sameScene, settleLanes, totalDuration } from '../core/timeline.ts';
 import { AppContext, useApp, useEditorState } from './context.ts';
@@ -28,13 +29,12 @@ export function App({ editor, player }: { editor: Editor; player: Player }) {
   );
 }
 
-/** Narrow is the normal layout: one column, and the page scrolls. Keep the width in step with styles.css. */
-const WIDE = matchMedia('(min-width: 1000px)');
-const onWide = (listener: () => void) => {
-  WIDE.addEventListener('change', listener);
-  return () => WIDE.removeEventListener('change', listener);
+const onResize = (listener: () => void) => {
+  addEventListener('resize', listener);
+  return () => removeEventListener('resize', listener);
 };
-const HEADER = 32;
+/** Below this width the menus take a second row. Keep it in step with styles.css. */
+const headerHeight = (width: number) => (width < 760 ? 55 : 32);
 
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && target.matches('input, textarea, select');
 
@@ -43,7 +43,10 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
   const { ready, draft, viewing, base, error } = useEditorState();
   const [output, setOutput] = useState(false);
   const [tab, setTab] = useState<Tab>('bar');
-  const wide = useSyncExternalStore(onWide, () => WIDE.matches);
+  const width = useSyncExternalStore(onResize, () => innerWidth);
+  const height = useSyncExternalStore(onResize, () => innerHeight);
+  const [lanes, setLanes] = useState(0);
+  const arranged = useRef<boolean>(undefined);
 
   const plot = viewing ?? draft;
   const videoPlot = viewing ?? base;
@@ -66,12 +69,6 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
   function create(type: BarType, start: number, lane: number) {
     setTab('bar');
     editor.addBar(type, start, lane, words.newName[type]);
-  }
-
-  /** Opens the questions. On a narrow screen the panel may be below the fold. */
-  function ask() {
-    setTab('ask');
-    requestAnimationFrame(() => document.querySelector('.input')?.scrollIntoView({ block: 'nearest' }));
   }
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
@@ -140,40 +137,37 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
   }, []);
 
   if (!ready) return <p className="loading">{error}</p>;
+  const ratio = plot.width / plot.height;
+  const header = headerHeight(width);
+  const { beside, preview, timeline } = arrange({ width, height, header, ratio, lanes }, settings, arranged.current);
+  arranged.current = beside;
   const style = {
     ...colorVars(settings.colors),
-    '--ratio': plot.width / plot.height, '--top': settings.top,
-    '--left': settings.left === null ? 'clamp(40vw, (100vh - 32px) * var(--top) * var(--ratio), 72vw)' : `${settings.left * 100}vw`,
-    '--preview': settings.preview === null ? '45vh' : `${settings.preview}px`,
+    '--ratio': ratio, '--header': `${header}px`, '--top': `${preview.height}px`, '--left': `${preview.width}px`, '--timeline': `${timeline}px`,
   } as React.CSSProperties;
 
   return (
-    <div className="app" style={style}>
-      <Header settings={settings} onSettings={onSettings} onAsk={ask} onView={(version) => void view(version)}
+    <div className={`app ${beside ? 'beside' : 'stacked'}`} style={style}>
+      <Header settings={settings} onSettings={onSettings} onAsk={() => setTab('ask')} onView={(version) => void view(version)}
         onRestore={() => { if (viewing) void view(null).then(() => editor.rewind(viewing)); }} />
       <Preview plot={plot} output={showsOutput && videoPlot ? { video: editor.backend.mediaUrl(render.video), plot: videoPlot } : null} />
-      {wide ? (
-        <Split name="top" label={words.splitRow} onReset={() => onSettings({ top: 0.58 })}
-          onMove={(e) => onSettings({ top: clamp((e.clientY - HEADER) / (innerHeight - HEADER), 0.2, 0.85) })}
-          onNudge={(by) => onSettings({ top: clamp(settings.top + by / innerHeight, 0.2, 0.85) })} />
+      {beside ? (
+        <>
+          <Split name="top" label={words.splitRow} onReset={() => onSettings({ top: null })}
+            size={preview.height} onSize={(top) => onSettings({ top: clamp(top / (height - header), 0.1, 0.9) })} />
+          <Split name="left" label={words.splitColumn} onReset={() => onSettings({ left: null })}
+            size={preview.width} onSize={(left) => onSettings({ left: clamp(left / width, 0.2, 0.8) })} />
+        </>
       ) : (
-        <Split name="preview" label={words.splitRow} onReset={() => onSettings({ preview: null })}
-          onMove={(e, grab) => onSettings({ preview: clamp(grab.height + e.clientY - grab.y, 80, innerWidth / (plot.width / plot.height)) })}
-          onNudge={(by, split) => onSettings({ preview: clamp(above(split).height + by, 80, innerWidth / (plot.width / plot.height)) })} />
+        <>
+          <Split name="top" label={words.splitRow} onReset={() => onSettings({ preview: null })} size={preview.height} onSize={(size) => onSettings({ preview: Math.max(0, size) })} />
+          <Split name="timeline" label={words.splitTimeline} onReset={() => onSettings({ timeline: null })} size={timeline} onSize={(size) => onSettings({ timeline: Math.max(0, size) })} />
+        </>
       )}
       <Deck onAdd={(type) => create(type, Math.round(player.time * 10) / 10, 0)} />
-      <Timeline plot={plot} diff={diff} height={wide ? null : settings.timeline ?? 'auto'} onCreate={create} onSelectBar={() => setTab('bar')} />
-      {wide ? (
-        <Split name="left" label={words.splitColumn} onReset={() => onSettings({ left: null })}
-          onMove={(e) => onSettings({ left: clamp(e.clientX / innerWidth, 0.2, 0.8) })}
-          onNudge={(by, split) => onSettings({ left: clamp((split.getBoundingClientRect().left + by) / innerWidth, 0.2, 0.8) })} />
-      ) : (
-        <Split name="timeline" label={words.splitTimeline} onReset={() => onSettings({ timeline: null })}
-          onMove={(e, grab) => onSettings({ timeline: clamp(grab.height + e.clientY - grab.y, 140, 2000) })}
-          onNudge={(by, split) => onSettings({ timeline: clamp(above(split).height + by, 140, 2000) })} />
-      )}
+      <Timeline plot={plot} diff={diff} onLanes={setLanes} onCreate={create} onSelectBar={() => setTab('bar')} />
       <Inspector tab={tab} onTab={setTab} />
-      <Report onAsk={() => { editor.closeReport(); ask(); }} onShow={(bar) => {
+      <Report onAsk={() => { editor.closeReport(); setTab('ask'); }} onShow={(bar) => {
         editor.closeReport();
         if (!bar) return setTab('all');
         void (viewing ? view(null) : Promise.resolve()).then(() => {
@@ -189,34 +183,35 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-const above = (split: Element) => split.previousElementSibling!.getBoundingClientRect();
 
 interface SplitProps {
-  name: 'top' | 'left' | 'preview' | 'timeline';
+  name: 'top' | 'left' | 'timeline';
   label: string;
-  /** `grab`: where the drag began, and how high the part above was. Its position can shift when the page gets shorter. */
-  onMove: (e: React.PointerEvent<HTMLDivElement>, grab: { y: number; height: number }) => void;
-  onNudge: (pixels: number, split: HTMLDivElement) => void;
+  /** Pixels of the part before the border. */
+  size: number;
+  onSize: (size: number) => void;
   onReset: () => void;
 }
 
 /** A border to drag. Arrow keys move it too, and a double click puts it back. */
-function Split({ name, label, onMove, onNudge, onReset }: SplitProps) {
-  const [back, forward] = name === 'left' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
-  const grab = useRef({ y: 0, height: 0 });
+function Split({ name, label, size, onSize, onReset }: SplitProps) {
+  const sideways = name === 'left';
+  const [back, forward] = sideways ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
+  const grab = useRef(0);
+  const at = (e: React.PointerEvent) => (sideways ? e.clientX : e.clientY);
   return (
-    <div className={`split ${name}`} role="separator" tabIndex={0} aria-label={label} aria-orientation={name === 'left' ? 'vertical' : 'horizontal'}
+    <div className={`split ${name}`} role="separator" tabIndex={0} aria-label={label} aria-orientation={sideways ? 'vertical' : 'horizontal'}
       onDoubleClick={onReset}
       onPointerDown={(e) => {
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
-        grab.current = { y: e.clientY, height: above(e.currentTarget).height };
+        grab.current = at(e) - size;
       }}
-      onPointerMove={(e) => { if (e.buttons && e.currentTarget.hasPointerCapture(e.pointerId)) onMove(e, grab.current); }}
+      onPointerMove={(e) => { if (e.buttons && e.currentTarget.hasPointerCapture(e.pointerId)) onSize(at(e) - grab.current); }}
       onKeyDown={(e) => {
         if (e.key !== back && e.key !== forward) return;
         e.preventDefault();
-        onNudge(e.key === back ? -16 : 16, e.currentTarget);
+        onSize(size + (e.key === back ? -16 : 16));
       }} />
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { Chosen } from '../core/layout.ts';
 import type { BarType } from '../core/schema.ts';
 
 /** One colour for each kind of bar. */
@@ -7,16 +8,9 @@ export type Colors = Record<BarType, string>;
 /** The app itself stays neutral, so that only the bars are coloured. */
 const ACCENT = '#bebebe';
 
-export interface Settings {
+export interface Settings extends Chosen {
   lang: 'ja' | 'en';
   colors: Colors;
-  /** Share of the height given to the upper half. */
-  top: number;
-  /** Share of the width given to the preview; null fits it to the video. */
-  left: number | null;
-  /** Heights in pixels on a narrow screen, where the page scrolls; null picks a fitting one. */
-  preview: number | null;
-  timeline: number | null;
 }
 
 export const DEFAULT_COLORS: Colors = { video: '#4a78ad', subtitle: '#8460a8', audio: '#357a5a', instruction: '#96692a' };
@@ -25,7 +19,7 @@ const KEY = 'video-plot-editor';
 const defaults = (): Settings => ({
   lang: navigator.language.startsWith('ja') ? 'ja' : 'en',
   colors: DEFAULT_COLORS,
-  top: 0.58,
+  top: null,
   left: null,
   preview: null,
   timeline: null,
@@ -37,7 +31,9 @@ export const BAR_COLORS = ['#4a78ad', '#8460a8', '#357a5a', '#96692a', '#a34f4f'
 export function useSettings(): [Settings, (change: Partial<Settings>) => void] {
   const [settings, setSettings] = useState<Settings>(() => {
     try {
-      return { ...defaults(), ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+      const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+      // 0.58 was once the fixed share of the upper half, saved without anyone having chosen it.
+      return { ...defaults(), ...saved, ...(saved.top === 0.58 && { top: null }) };
     } catch {
       return defaults();
     }

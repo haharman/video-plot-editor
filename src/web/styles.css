@@ -19,11 +19,18 @@ button:disabled { cursor: default; opacity: .45; }
 .ic { flex: none; }
 .loading { padding: 24px; }
 
-/* Narrow is the normal layout: one column, and the page scrolls. Wider screens are at the end. */
-.app { user-select: none; display: flex; flex-direction: column; min-height: 100vh; }
+/* The app fills the window, and only the panels scroll. core/layout.ts picks one of the two arrangements and the sizes. */
+body { overflow: hidden; }
+.app { position: relative; user-select: none; overflow: hidden; height: 100vh; height: 100dvh; display: grid; }
+.beside { grid-template: var(--header) var(--top) 28px minmax(0, 1fr) / var(--left) minmax(0, 1fr); }
+.beside > :is(header, .deck, .tl) { grid-column: 1 / -1; }
+.beside > .input { grid-area: 2 / 2; border: 0; border-left: 1px solid var(--line); }
+.beside > .deck { grid-row: 3; }
+.beside > .tl { grid-row: 4; }
+.stacked { grid-template: var(--header) var(--top) 28px var(--timeline) minmax(0, 1fr) / minmax(0, 1fr); }
 
 /* Header */
-header { position: sticky; top: 0; z-index: 15; display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: 0 6px; padding: 0 8px; min-height: 32px; background: var(--screen); border-bottom: 1px solid var(--line); white-space: nowrap; }
+header { position: relative; z-index: 15; display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: 0 6px; padding: 0 8px; min-height: 32px; background: var(--screen); border-bottom: 1px solid var(--line); white-space: nowrap; }
 .app-icon { width: 18px; height: 18px; flex: none; }
 .side { display: flex; align-items: center; gap: 6px; }
 .side.end { justify-content: flex-end; }
@@ -81,7 +88,7 @@ dl div { display: flex; justify-content: space-between; gap: 12px; padding: 1px 
 dt { color: var(--text); }
 
 /* Preview */
-.stage { background: #000; display: grid; place-items: center; overflow: hidden; container-type: size; min-width: 0; width: 100%; aspect-ratio: var(--ratio); max-height: var(--preview); flex: none; }
+.stage { background: #000; display: grid; place-items: center; overflow: hidden; container-type: size; min-width: 0; }
 .frame { position: relative; width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); overflow: hidden; container-type: size; background: var(--screen); }
 .card { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 0 6%; background: var(--screen); font-weight: 700; font-size: 8.5cqh; }
 .card .long { font-size: 5.6cqh; }
@@ -90,7 +97,7 @@ dt { color: var(--text); }
 video { width: 100%; height: 100%; display: block; background: #000; }
 
 /* Input */
-.input { background: var(--panel); min-width: 0; flex: 1; border-top: 1px solid var(--line); }
+.input { background: var(--panel); min-width: 0; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); container-type: inline-size; }
 .tabs { display: flex; gap: 14px; padding: 0 6px 0 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .tabs button { padding: 5px 0 4px; color: var(--muted); border-bottom: 2px solid transparent; overflow: hidden; text-overflow: ellipsis; }
 .of-kind { display: flex; align-items: center; gap: 4px; color: var(--tint); }
@@ -99,7 +106,7 @@ video { width: 100%; height: 100%; display: block; background: #000; }
 .lock span { font-size: 11px; color: #8c8c8c; }
 .tabs .lock button { position: relative; display: grid; place-items: center; align-self: stretch; padding: 0 6px; border: 0; }
 .tabs .lock button:hover:enabled, .tabs .lock [aria-pressed=true] { color: var(--text); }
-.body { padding: 8px 10px 16px; display: flex; flex-direction: column; gap: 5px; }
+.body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 8px 10px 16px; display: flex; flex-direction: column; gap: 5px; }
 .name { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
 .field { background: var(--well); border-radius: 3px; padding: 3px 6px; width: 100%; min-width: 0; resize: none; display: block; user-select: text; field-sizing: content; }
 input.field { field-sizing: fixed; }
@@ -110,7 +117,7 @@ textarea.field { overflow: hidden; }
 /* Close to the panel, so that it does not look like a place to type. */
 .field:disabled { background: #2a2a2a; color: #9a9a9a; opacity: 1; }
 .field:disabled::placeholder { color: #757575; }
-.nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px 12px; }
 .pair { display: grid; grid-template-columns: calc((100% - 24px) / 3) minmax(0, 1fr); gap: 12px; }
 /* Every label sits to the left of its field, in one column. */
 .number, .line-field { display: grid; grid-template-columns: var(--label) minmax(0, 1fr); align-items: center; gap: 6px; min-width: 0; }
@@ -190,8 +197,12 @@ h3 { font-size: 12px; font-weight: 600; padding-top: 4px; }
 .past > .ic { margin-top: 1px; }
 
 /* Splits */
-.split { position: relative; z-index: 8; touch-action: none; flex: none; height: 11px; margin: -6px 0 -5px; cursor: row-resize; }
+.split { position: absolute; z-index: 8; left: 0; right: 0; height: 11px; touch-action: none; cursor: row-resize; }
+.split.top { top: calc(var(--header) + var(--top) - 5px); }
+.split.timeline { top: calc(var(--header) + var(--top) + 28px + var(--timeline) - 5px); }
+.split.left { top: var(--header); left: calc(var(--left) - 5px); right: auto; width: 11px; height: var(--top); cursor: col-resize; }
 .split::after { content: ""; position: absolute; inset: 4px 0; background: transparent; }
+.split.left::after { inset: 0 4px; }
 .split:hover::after, .split:active::after { background: #8a8a8a; }
 
 /* Each kind has its own colour. Changed is a lighter shade of it, locked a darker one. */
@@ -210,8 +221,8 @@ h3 { font-size: 12px; font-weight: 600; padding-top: 4px; }
 .kind { display: grid; color: var(--tint); }
 
 /* Timeline */
-.tl { position: relative; min-height: 0; flex: none; background: var(--well); border-top: 1px solid var(--line); }
-.scroller { max-height: 2000px; overflow: auto; scrollbar-width: thin; scrollbar-color: #5a5a5a transparent; overscroll-behavior: contain; }
+.tl { position: relative; min-height: 0; background: var(--well); border-top: 1px solid var(--line); }
+.scroller { height: 100%; overflow: auto; scrollbar-width: thin; scrollbar-color: #5a5a5a transparent; overscroll-behavior: contain; }
 .canvas { position: relative; isolation: isolate; overflow: clip; }
 .ruler { position: sticky; top: 0; height: 24px; z-index: 5; background: var(--well); color: var(--muted); cursor: pointer; touch-action: none; }
 .ruler > span { position: absolute; top: 4px; font-size: 11px; transform: translateX(-50%); pointer-events: none; }
@@ -313,27 +324,13 @@ h2 { font-size: 14px; font-weight: 600; }
   .menu { position: static; }
   .menus .popover { top: 100%; left: 8px; max-width: calc(100vw - 16px); }
   .tool.add span { display: none; }
-  .nums, .pair { gap: 8px; }
+  .nums, .pair { column-gap: 8px; }
   .pair { grid-template-columns: calc((100% - 16px) / 3) minmax(0, 1fr); }
   .number { gap: 4px; }
 }
 
-/* Wide: everything on one screen, with the input panel beside the preview. */
-@media (min-width: 1000px) {
-  .app { height: 100vh; display: grid; position: relative; overflow: hidden; grid-template: 32px calc((100vh - 32px) * var(--top)) 28px minmax(0, 1fr) / var(--left) minmax(0, 1fr); }
-  header, .deck, .tl { grid-column: 1 / -1; }
-  .stage { width: auto; max-height: none; aspect-ratio: auto; grid-area: 2 / 1; }
-  .input { grid-area: 2 / 2; border: 0; border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
-  .body { overflow: auto; flex: 1; scrollbar-width: thin; }
-  .deck { grid-row: 3; }
-  .tl { grid-row: 4; }
-  .scroller { height: 100%; }
-  .split { position: absolute; margin: 0; }
-  .split.top { left: 0; right: 0; top: calc(32px + (100vh - 32px) * var(--top) - 5px); }
-  .split.left { width: 11px; left: calc(var(--left) - 5px); top: 32px; height: calc((100vh - 32px) * var(--top)); cursor: col-resize; }
-  .split.left::after { inset: 0 4px; }
-}
-@media (max-width: 999px) {
-  .scroller { max-height: max(50vh, 220px); }
-  .scroller.sized { max-height: none; }
+/* A narrow panel: numbers two to a row. */
+@container (max-width: 339px) {
+  .nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

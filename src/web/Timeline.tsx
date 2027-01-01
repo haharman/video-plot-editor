@@ -14,7 +14,6 @@ const DOUBLE_CLICK_MS = 400;
 /** How long a lock has to be held to open. The stylesheet fills the bar in the same time. */
 export const HOLD_MS = 1000;
 /** Room for the horizontal scrollbar. */
-const SCROLLBAR = 12;
 const MIN_LANE = MIN_BAR_HEIGHT + LANE_GAP;
 export const TYPES: BarType[] = ['video', 'subtitle', 'audio', 'instruction'];
 
@@ -53,13 +52,13 @@ interface Spot {
 interface Props {
   plot: Plot;
   diff: PlotDiff | null;
-  /** Height in pixels when the page scrolls; 'auto' follows the lanes, null fills the space that is left. */
-  height: number | 'auto' | null;
+  /** Told how many lanes are in use, except while a bar is dragged: the layout makes room for them. */
+  onLanes: (lanes: number) => void;
   onCreate: (type: BarType, start: number, lane: number) => void;
   onSelectBar: () => void;
 }
 
-export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
+export function Timeline({ plot, diff, onLanes, onCreate, onSelectBar }: Props) {
   const { editor, player, words } = useApp();
   const { selection, viewing } = useEditorState();
   const scroller = useRef<HTMLDivElement>(null);
@@ -86,6 +85,7 @@ export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
   const px = scale ?? fit;
   // Lanes keep their height while dragging, or the bars would move under the pointer.
   const lanes = drag ? drag.lanes : laneCount(bars);
+  useLayoutEffect(() => onLanes(lanes), [onLanes, lanes]);
   const lane = laneHeight(size.height - RULER, lanes);
   // Left to the browser, the scrollbar would flash while the height is dragged: the lanes follow one frame later.
   const scrolls = RULER + MIN_LANE * (lanes + 1) > size.height;
@@ -338,7 +338,7 @@ export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
 
   return (
     <section className="tl" aria-label={words.timeline}>
-      <div className={typeof height === 'number' ? 'scroller sized' : 'scroller'} ref={scroller} style={{ overflowX: scale === null ? 'hidden' : 'auto', overflowY: scrolls ? 'auto' : 'hidden', height: height === 'auto' ? RULER + MIN_LANE * Math.max(3, lanes + 1) + SCROLLBAR : height ?? undefined }}
+      <div className="scroller" ref={scroller} style={{ overflowX: scale === null ? 'hidden' : 'auto', overflowY: scrolls ? 'auto' : 'hidden' }}
         onScroll={(e) => setScreen(Math.floor(e.currentTarget.scrollLeft / Math.max(1, size.width)))}>
         <div className="canvas" ref={canvas} style={{ width, height: RULER + lane * (lanes + 1), cursor: drag ? CURSORS[drag.grip] : undefined }}
           onPointerDown={(e) => {
