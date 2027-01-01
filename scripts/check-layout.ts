@@ -23,6 +23,12 @@ const BROWSERS = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium',
 ];
 
+/** What is being looked at, for the case that the browser does not survive it. */
+let where = 'before anything was opened';
+
+/** What a fresh profile would otherwise set up at the start. Edge sometimes ended by itself over it. */
+const BARE = ['--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-component-extensions-with-background-pages', '--disable-background-networking', '--disable-component-update', '--disable-sync'];
+
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** Runs in the page. Leaves out the timeline and the preview, where things are meant to lie on each other. */
@@ -88,9 +94,9 @@ function projects(root: string): Store[] {
 async function openBrowser(profile: string) {
   const program = BROWSERS.find((path) => path && existsSync(path));
   if (!program) throw new Error('No Chromium browser found. Set BROWSER to the path of one.');
-  const child = spawn(program, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const child = spawn(program, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, ...BARE, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let said = '';
   const address = await new Promise<string>((done, fail) => {
-    let said = '';
     child.stderr.on('data', (data) => {
       const found = /ws:\/\/[^/]+/.exec((said += data));
       if (found) done(found[0].replace('ws:', 'http:'));
@@ -108,7 +114,7 @@ async function openBrowser(profile: string) {
   let closing = false;
   socket.addEventListener('close', () => {
     if (closing) return;
-    console.error(`The browser ended by itself (exit code ${child.exitCode}).`);
+    console.error(`The browser ended by itself, ${where}.\n${said.slice(-1500)}`);
     process.exit(2);
   });
   let last = 0;
@@ -168,7 +174,8 @@ for (const store of projects(root)) {
       const look = async (what: string) => {
         await settle();
         looks++;
-        for (const fault of await run(`(${findFaults})()`)) faults.set(fault, [...(faults.get(fault) ?? []), `${store.dir.slice(root.length + 1)} ${theme} ${lang} ${width}x${height} ${what}`]);
+        where = `${store.dir.slice(root.length + 1)} ${theme} ${lang} ${width}x${height} ${what}`;
+        for (const fault of await run(`(${findFaults})()`)) faults.set(fault, [...(faults.get(fault) ?? []), where]);
       };
       const tabs: number = await run(`document.querySelectorAll('.tabs button').length`);
       for (const selected of ['nothing', 'everything']) {

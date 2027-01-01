@@ -6,6 +6,7 @@ import { useApp, useEditorState } from './context.ts';
 import { baseName, downloadName } from './filename.ts';
 import { Flyout } from './Flyout.tsx';
 import { HueRing } from './HueRing.tsx';
+import type { Controls as ControlList } from './i18n.ts';
 import { Icon } from './icons.tsx';
 import type { Tab } from './panels.ts';
 import { TYPES } from './Timeline.tsx';
@@ -21,6 +22,20 @@ type Branch = 'theme' | 'colors' | 'keys';
 const CROSSING_MS = 150;
 /** What the arrow keys reach first in the second level. */
 const INSIDE = '.flyout :is(button, a, input)';
+
+/** Keys look like keys; what is done with the mouse is plain text. */
+const KEY = /^(Ctrl|Shift|Alt|Space|Tab|Backspace|.)$/;
+
+const Controls = ({ list }: { list: ControlList }) => (
+  <div className="controls">
+    {list.map(([category, controls]) => (
+      <section key={category}>
+        <h3>{category}</h3>
+        <dl>{controls.map(([what, ...how]) => <div key={what}><dt>{what}</dt><dd>{how.map((part) => (KEY.test(part) ? <kbd key={part} className="key">{part}</kbd> : <span key={part}>{part}</span>))}</dd></div>)}</dl>
+      </section>
+    ))}
+  </div>
+);
 
 interface Props {
   settings: Settings;
@@ -224,7 +239,7 @@ export function Menus({ settings, onSettings, onOpen }: Props) {
     ),
     help: () => (
       <>
-        {more('keys', words.shortcuts, () => <dl>{words.keys.map(([key, what]) => <div key={key}><dt>{key}</dt><dd>{what}</dd></div>)}</dl>)}
+        {more('keys', words.shortcuts, () => <Controls list={words.keys} />)}
         {link(words.howTo, `${homepage}/blob/main/${settings.lang === 'ja' ? 'README.ja.md' : 'README.md'}`)}
         <hr />
         {link(words.reportProblem, `${homepage}/issues/new`)}

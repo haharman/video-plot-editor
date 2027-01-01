@@ -14,14 +14,14 @@ const contrast = (a: string, b: string) => {
   return (high + 0.05) / (low + 0.05);
 };
 
-test('changed is lighter and locked is darker than the colour itself, and text stays readable', () => {
+test('the light shade is lighter and the locked one darker than the colour itself, and text stays readable', () => {
   const vars = colorVars(DEFAULT_COLORS);
   for (const type of ['video', 'subtitle', 'audio', 'instruction']) {
-    const [plain, changed, locked] = ['', '-changed', '-locked'].map((suffix) => vars[`--${type}${suffix}`]!) as [string, string, string];
+    const [plain, changed, locked] = ['', '-light', '-locked'].map((suffix) => vars[`--${type}${suffix}`]!) as [string, string, string];
     expect(contrast(changed, plain)).toBeGreaterThan(1.5);
     expect(contrast(plain, locked)).toBeGreaterThan(1.5);
     expect(light(changed)).toBeGreaterThan(light(plain));
-    for (const suffix of ['', '-changed', '-locked']) expect(contrast(vars[`--${type}${suffix}`]!, vars[`--on-${type}${suffix}`]!)).toBeGreaterThan(4.5);
+    for (const suffix of ['', '-light', '-locked']) expect(contrast(vars[`--${type}${suffix}`]!, vars[`--on-${type}${suffix}`]!)).toBeGreaterThan(4.5);
   }
   expect([shade('#808080', 1), shade('#808080', -1), shade('#010203', 0)]).toEqual(['#ffffff', '#000000', '#010203']);
 });

@@ -89,8 +89,8 @@ export function textOn(hex: string): string {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? '#1b1b1b' : '#ffffff';
 }
 
-/** What changed is a lighter shade of a bar's own colour, and what is locked a darker one. */
-const SHADES: Record<string, (hex: string) => string> = { '': (hex) => hex, '-changed': brighten, '-locked': (hex) => shade(hex, -0.45) };
+/** A lighter shade of a bar's own colour for words and signs on the dark ground, and a darker one for what is locked. */
+const SHADES: Record<string, (hex: string) => string> = { '': (hex) => hex, '-light': brighten, '-locked': (hex) => shade(hex, -0.45) };
 
 export function colorVars(colors: Colors): Record<string, string> {
   const vars: Record<string, string> = {};

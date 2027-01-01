@@ -9,13 +9,18 @@ import { TYPES, type Mark } from './Timeline.tsx';
 const TAP_MS = 200;
 const SHORTEST = 0.1;
 
-interface Props {
+interface AddProps {
   onAdd: (type: BarType, start: number, duration: number) => void;
   onMark: (mark: Mark | null) => void;
 }
 
+interface Props extends AddProps {
+  loop: boolean;
+  onLoop: (loop: boolean) => void;
+}
+
 /** The strip between the preview and the timeline: playback in the middle, new bars on the right. */
-export function Deck({ onAdd, onMark }: Props) {
+export function Deck({ loop, onLoop, onAdd, onMark }: Props) {
   const { player, words } = useApp();
   const { viewing, draft } = useEditorState();
   const playing = usePlayer((p) => p.playing);
@@ -27,10 +32,11 @@ export function Deck({ onAdd, onMark }: Props) {
   return (
     <div className="deck">
       <div className="transport">
+        <Rate />
+        <button className="tool" aria-label={words.loop} title={words.loop} aria-pressed={loop} onClick={() => onLoop(!loop)}><Icon name="loop" size={14} /></button>
         <button className="tool" aria-label={label} title={label} onClick={player.toggle}><Icon name={playing ? 'pause' : 'play'} size={15} /></button>
         {/* As wide as the longest time, so that nothing beside it moves during playback. */}
         <div className="clock"><b style={{ minWidth: `${duration.length}ch` }}>{time}</b><span className={offLength ? 'off-length' : ''} title={offLength ? words.offLength(draft.minLength, draft.maxLength) : undefined}>/ {duration}</span></div>
-        <Rate />
       </div>
       <div className="adds">
         {TYPES.map((type) => <Add key={type} type={type} disabled={viewing !== null} onAdd={onAdd} onMark={onMark} />)}
@@ -40,7 +46,7 @@ export function Deck({ onAdd, onMark }: Props) {
 }
 
 /** A tap adds a point at the playhead. Held, it plays until it is let go, and adds what was played as a range. */
-function Add({ type, disabled, onAdd, onMark }: Props & { type: BarType; disabled: boolean }) {
+function Add({ type, disabled, onAdd, onMark }: AddProps & { type: BarType; disabled: boolean }) {
   const { player, words } = useApp();
   const press = useRef<{ start: number; wasPlaying: boolean; held: boolean; timer: number } | null>(null);
   const end = (add: boolean) => {
@@ -74,7 +80,7 @@ function Add({ type, disabled, onAdd, onMark }: Props & { type: BarType; disable
       onContextMenu={(e) => e.preventDefault()}
       // The keyboard has no press to measure.
       onClick={(e) => { if (e.detail === 0) onAdd(type, roundTime(player.time), 0); }}>
-      <Icon name="plus" size={9} /><i className={`kind ${type}`}><Icon name={type} size={14} /></i><span>{words.type[type]}</span>
+      <i className={`kind ${type}`}><Icon name="plus" size={9} /><Icon name={type} size={14} /></i><span>{words.type[type]}</span>
     </button>
   );
 }

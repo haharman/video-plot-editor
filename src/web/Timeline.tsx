@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { PlotDiff } from '../core/diff.ts';
+import { newlyAsked } from '../core/diff.ts';
 import { roundTime, type Bar, type BarType, type Plot } from '../core/schema.ts';
 import { endOf, moveBars, overlappingSubtitles, POINT_SPAN, resizeBar, resizeBars, settleLanes, totalDuration } from '../core/timeline.ts';
 import { fitLabel, FOOT, gridFor, LANE_GAP, laneCount, laneHeight, MIN_BAR_HEIGHT, RULER, scrollStep, snapDelta, snapTargets, zoomAt } from '../core/view.ts';
@@ -55,7 +55,6 @@ export interface Mark {
 
 interface Props {
   plot: Plot;
-  diff: PlotDiff | null;
   /** Told how many lanes are in use, except while a bar is dragged: the layout makes room for them. */
   /** Set while an add button is held: the bar that grows with the playhead. */
   mark: Mark | null;
@@ -82,9 +81,9 @@ function outline({ duration, in: { duration: rise }, out: { duration: fall } }: 
   return `polygon(0 100%, ${(rise / (rise + fall)) * 100}% ${100 - (duration / (rise + fall)) * 100}%, 100% 100%)`;
 }
 
-export function Timeline({ plot, diff, mark, onLanes, onCreate, onSelectBar }: Props) {
+export function Timeline({ plot, mark, onLanes, onCreate, onSelectBar }: Props) {
   const { editor, player, words } = useApp();
-  const { selection, viewing } = useEditorState();
+  const { selection, viewing, base, pendingPlot } = useEditorState();
   const scroller = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
@@ -175,10 +174,7 @@ export function Timeline({ plot, diff, mark, onLanes, onCreate, onSelectBar }: P
     return player.subscribe(place);
   }, [player, px]);
 
-  const changed = useMemo(
-    () => new Set(diff && diff.base !== null ? [...diff.added.map((bar) => bar.id), ...diff.changed.map((item) => item.bar.id)] : []),
-    [diff],
-  );
+  const asked = useMemo(() => newlyAsked(bars, [base, pendingPlot]), [bars, base, pendingPlot]);
   const overlapping = useMemo(() => overlappingSubtitles(bars), [bars]);
   const { thin, thick } = gridFor(px, Math.max(1, size.width));
   const perScreen = size.width / px / thin;
@@ -349,7 +345,7 @@ export function Timeline({ plot, diff, mark, onLanes, onCreate, onSelectBar }: P
   const classes = (bar: Bar) =>
     [
       bar.type,
-      !viewing && (changed.has(bar.id) || bar.instructions.length > 0) && 'changed',
+      !viewing && asked.has(bar.id) && 'asked',
       bar.locked && 'locked',
       selection.includes(bar.id) && 'selected',
       holding === bar.id && 'holding',

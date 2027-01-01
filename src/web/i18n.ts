@@ -1,6 +1,9 @@
 /** Seconds without needless zeros or a sign. */
 const amount = (seconds: number) => String(Math.round(Math.abs(seconds) * 100) / 100);
 
+/** By category: what to do, and the keys or the gesture for it. */
+export type Controls = [category: string, controls: [what: string, ...how: string[]][]][];
+
 const ja = {
   untitled: '無題.json', fileName: 'ファイル名', menus: { file: 'ファイル', edit: '編集', view: '表示', help: 'ヘルプ' }, selectAll: 'すべて選択', tidy: 'タイムラインを整理', chooseVersion: '版を選ぶ', noVideoYet: '動画待ち',
   quality: { draft: '下書き', final: '本番' }, draftHint: '下書きとして渡すときの解像度。本番は上の幅と高さになります',
@@ -47,9 +50,11 @@ const ja = {
   barColors: '色', loop: 'プレビューをループ', howTo: '使い方', reportProblem: '問題を報告', repository: 'GitHubリポジトリ', appVersion: 'アプリのバージョン', otherColor: '他の色', language: '言語', theme: 'テーマ', hue: '色相を選ぶ', addHint: '長押しすると、離すまで再生した範囲に追加', save: '保存', autosave: '自動保存', unsaved: '未保存の変更があります', importJson: '読み込み…', exportJson: '書き出し',
   badFile: 'このJSONは読み込めません', dismiss: '閉じる', shortcuts: '操作',
   keys: [
-    ['Space', '再生・停止'], ['Tab', '仮画面と動画の切り替え'], ['← →', '選んだバーを0.1秒動かす'], [', .', '1コマ移動'], ['[ ]', '再生速度'],
-    ['Shift+ドラッグ', '後ろのバーも一緒に動かす'], ['Alt+ドラッグ', '吸着しない'], ['Ctrl+クリック', '複数選択'], ['端をドラッグ', '選んだバーをその場で伸縮'], ['Ctrl+端をドラッグ', '選んだバー全体の縮尺を変える'], ['ダブルクリック', 'バーの始まりへ再生位置を移動'], ['長押し', 'ロックを解除'], ['Ctrl+スクロール、ピンチ', '縮尺を変える'], ['Shift+スクロール、横スワイプ', '横に動かす'], ['追加ボタンを長押し', '再生した範囲に追加'], ['パネル名をドラッグ', '左右に分けて置く（幅が広いとき）'], ['Ctrl+S', '保存'], ['Ctrl+Z / Ctrl+Y', '元に戻す・やり直す'], ['Backspace', '削除'],
-  ],
+    ['再生', [['再生・停止', 'Space'], ['仮画面と動画を切り替え', 'Tab'], ['1コマ移動', ',', '.'], ['再生速度', '[', ']'], ['バーの始まりへ', 'ダブルクリック']]],
+    ['編集', [['保存', 'Ctrl', 'S'], ['元に戻す', 'Ctrl', 'Z'], ['やり直す', 'Ctrl', 'Y'], ['削除', 'Backspace'], ['ロックを解除', '長押し']]],
+    ['バー', [['複数選択', 'Ctrl', 'クリック'], ['0.1秒動かす', '←', '→'], ['後ろも一緒に動かす', 'Shift', 'ドラッグ'], ['吸着させない', 'Alt', 'ドラッグ'], ['伸縮', '端をドラッグ'], ['選択全体を伸縮', 'Ctrl', '端をドラッグ'], ['再生した範囲に追加', '追加ボタンを長押し']]],
+    ['表示', [['拡大・縮小', 'Ctrl', 'スクロール'], ['横に移動', 'Shift', 'スクロール'], ['パネルを左右に移動', '名前をドラッグ']]],
+  ] as Controls,
 };
 export type Words = typeof ja;
 
@@ -99,8 +104,10 @@ const en: Words = {
   barColors: 'Colours', loop: 'Loop the preview', howTo: 'How to use', reportProblem: 'Report a problem', repository: 'GitHub repository', appVersion: 'App version', otherColor: 'Other colour', language: 'Language', theme: 'Theme', hue: 'Choose the hue', addHint: 'Hold to play, and add what was played as a range', save: 'Save', autosave: 'Autosave', unsaved: 'There are unsaved changes', importJson: 'Import…', exportJson: 'Export',
   badFile: 'This JSON cannot be imported', dismiss: 'Dismiss', shortcuts: 'Controls',
   keys: [
-    ['Space', 'Play or pause'], ['Tab', 'Switch between preview and video'], ['← →', 'Nudge selected bars by 0.1 s'], [', .', 'Step one frame'], ['[ ]', 'Playback speed'],
-    ['Shift+drag', 'Move everything after it too'], ['Alt+drag', 'Do not snap'], ['Ctrl+click', 'Select several'], ['Drag an edge', 'Resize the selected bars in place'], ['Ctrl+drag an edge', 'Scale the selection as a whole'], ['Double click', 'Go to the start of a bar'], ['Long press', 'Unlock a bar'], ['Ctrl+scroll, pinch', 'Zoom the timeline'], ['Shift+scroll, sideways swipe', 'Scroll sideways'], ['Hold an add button', 'Add what is played meanwhile'], ['Drag a panel name', 'Move it left or right (where there is room)'], ['Ctrl+S', 'Save'], ['Ctrl+Z / Ctrl+Y', 'Undo and redo'], ['Backspace', 'Delete'],
+    ['Playback', [['Play or pause', 'Space'], ['Placeholder or video', 'Tab'], ['Step one frame', ',', '.'], ['Speed', '[', ']'], ['Start of a bar', 'double click']]],
+    ['Editing', [['Save', 'Ctrl', 'S'], ['Undo', 'Ctrl', 'Z'], ['Redo', 'Ctrl', 'Y'], ['Delete', 'Backspace'], ['Unlock', 'long press']]],
+    ['Bars', [['Select several', 'Ctrl', 'click'], ['Move by 0.1 s', '←', '→'], ['Move what follows too', 'Shift', 'drag'], ['Without snapping', 'Alt', 'drag'], ['Resize', 'drag an edge'], ['Scale the selection', 'Ctrl', 'drag an edge'], ['Add what is played', 'hold an add button']]],
+    ['View', [['Zoom', 'Ctrl', 'scroll'], ['Move sideways', 'Shift', 'scroll'], ['Move a panel', 'drag its name']]],
   ],
 };
 

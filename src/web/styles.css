@@ -68,7 +68,7 @@ header { position: relative; z-index: 15; display: grid; grid-template-columns: 
 .tool { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 3px; color: var(--text); }
 .tool:hover:enabled { background: var(--raise); }
 .deck { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: 4px; height: 28px; flex: none; padding: 0 6px; background: var(--screen); border-top: 1px solid var(--line); white-space: nowrap; }
-.clock { display: flex; align-items: baseline; gap: 4px; padding-right: 6px; }
+.clock { display: flex; align-items: baseline; gap: 4px; padding-left: 4px; }
 .clock b { font-weight: 400; font-size: 13px; text-align: right; }
 .clock span { color: var(--muted); }
 .clock .off-length { color: #ffb4a6; }
@@ -78,7 +78,10 @@ header { position: relative; z-index: 15; display: grid; grid-template-columns: 
 .rate { min-width: 40px; padding: 2px 8px; text-align: center; background: #000; box-shadow: inset 0 0 0 1px var(--line); border-radius: 3px; cursor: ew-resize; touch-action: none; }
 .rate:hover { box-shadow: inset 0 0 0 1px var(--edge-strong); }
 .adds { grid-column: 3; display: flex; justify-content: flex-end; }
-.tool.add { touch-action: none; display: flex; align-items: center; gap: 2px; padding: 0 5px; }
+.tool.add { touch-action: none; display: flex; align-items: center; gap: 4px; padding: 0 5px; }
+/* One sign: the plus in the colour of what it adds, close to it. */
+.add .kind { display: flex; align-items: center; gap: 1px; }
+.transport [aria-pressed=false] { color: var(--dim); }
 .send { display: flex; align-items: center; gap: 5px; background: var(--accent); color: var(--on-accent); border-radius: 3px; padding: 3px 10px; font-weight: 600; }
 .send.quiet { background: var(--raise); color: var(--text); font-weight: 400; }
 .hand { overflow: hidden; transition: scale .12s, filter .12s; }
@@ -143,9 +146,13 @@ kbd { font: inherit; color: var(--muted); }
 .swatch { width: 16px; height: 16px; border-radius: 3px; }
 .swatch[aria-pressed=true] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--text); }
 .colors input { width: 22px; height: 18px; cursor: pointer; }
-dl { padding: 0 6px 2px; color: var(--muted); }
-dl div { display: flex; justify-content: space-between; gap: 12px; padding: 1px 0; }
-dt { color: var(--text); }
+.popover:has(> .controls) { max-width: calc(100vw - 8px); }
+.controls { columns: 2; column-gap: 28px; padding: 6px 10px 2px; }
+.controls section { break-inside: avoid; padding-bottom: 12px; }
+.controls h3 { padding: 0 0 4px; margin-bottom: 3px; border-bottom: 1px solid var(--raise); color: var(--muted); font-weight: 400; font-size: 11px; }
+.controls dl > div { display: flex; justify-content: space-between; align-items: center; gap: 24px; min-width: 216px; height: 24px; }
+.controls dd { display: flex; align-items: center; gap: 4px; color: var(--muted); }
+.key { min-width: 20px; padding: 1px 5px; border-radius: 3px; background: var(--raise); box-shadow: 0 1px 0 rgb(0 0 0 / .45); color: var(--text); font-size: 11px; text-align: center; }
 
 /* Preview */
 .stage { background: #000; display: grid; place-items: center; overflow: hidden; container-type: size; min-width: 0; }
@@ -234,14 +241,14 @@ h3 { font-size: 12px; font-weight: 600; padding-top: 4px; }
 .problem { padding: 0 8px; color: #ffb4a6; overflow-wrap: anywhere; }
 /* An instruction already given is a note in the instruction colour; the dark well below it takes the next one. */
 .ask { position: relative; padding: 5px 28px 5px 8px; border-radius: 4px; background: color-mix(in srgb, var(--instruction) 42%, var(--panel)); }
-.ask:focus-within { box-shadow: 0 0 0 1px var(--instruction-changed); }
+.ask:focus-within { box-shadow: 0 0 0 1px var(--instruction-light); }
 .ask .field { padding: 0; background: none; border-radius: 0; color: var(--text); }
 .ask .field:focus { outline: none; }
-.ask .tool { position: absolute; top: 2px; right: 2px; color: var(--instruction-changed); }
+.ask .tool { position: absolute; top: 2px; right: 2px; color: var(--instruction-light); }
 .ask .before { display: block; margin: 0 0 3px; }
 .ask.off, .offer.off, .question.off { opacity: .6; }
-.ask small:not(.before) { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 11px; color: var(--instruction-changed); }
-.ask .before { font-size: 11px; color: var(--instruction-changed); }
+.ask small:not(.before) { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 11px; color: var(--instruction-light); }
+.ask .before { font-size: 11px; color: var(--instruction-light); }
 .ask .blocked { color: #ffb4a6; }
 .asks, .rules { display: flex; flex-direction: column; gap: 5px; }
 .rules { --label: 4em; }
@@ -303,17 +310,13 @@ h3 { font-size: 12px; font-weight: 600; padding-top: 4px; }
 .split:hover::after, .split:active::after { background: var(--faint); }
 
 /* Each kind has its own colour. Changed is a lighter shade of it, locked a darker one. */
-.video { --fill: var(--video); --on-fill: var(--on-video); --tint: var(--video-changed); }
-.video.changed { --fill: var(--video-changed); --on-fill: var(--on-video-changed); }
+.video { --fill: var(--video); --on-fill: var(--on-video); --tint: var(--video-light); }
 .video.locked { --fill: var(--video-locked); --on-fill: var(--on-video-locked); }
-.subtitle { --fill: var(--subtitle); --on-fill: var(--on-subtitle); --tint: var(--subtitle-changed); }
-.subtitle.changed { --fill: var(--subtitle-changed); --on-fill: var(--on-subtitle-changed); }
+.subtitle { --fill: var(--subtitle); --on-fill: var(--on-subtitle); --tint: var(--subtitle-light); }
 .subtitle.locked { --fill: var(--subtitle-locked); --on-fill: var(--on-subtitle-locked); }
-.audio { --fill: var(--audio); --on-fill: var(--on-audio); --tint: var(--audio-changed); }
-.audio.changed { --fill: var(--audio-changed); --on-fill: var(--on-audio-changed); }
+.audio { --fill: var(--audio); --on-fill: var(--on-audio); --tint: var(--audio-light); }
 .audio.locked { --fill: var(--audio-locked); --on-fill: var(--on-audio-locked); }
-.instruction { --fill: var(--instruction); --on-fill: var(--on-instruction); --tint: var(--instruction-changed); }
-.instruction.changed { --fill: var(--instruction-changed); --on-fill: var(--on-instruction-changed); }
+.instruction { --fill: var(--instruction); --on-fill: var(--on-instruction); --tint: var(--instruction-light); }
 .instruction.locked { --fill: var(--instruction-locked); --on-fill: var(--on-instruction-locked); }
 .kind { display: grid; color: var(--tint); }
 
@@ -335,8 +338,9 @@ h3 { font-size: 12px; font-weight: 600; padding-top: 4px; }
 }
 .bar.locked { cursor: default; }
 .shape { position: absolute; inset: 0; background: var(--fill); pointer-events: none; }
-.bar.changed .shape::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, transparent 0 9px, rgb(255 255 255 / .24) 9px 13px); }
-.bar.changed.locked .shape::before { opacity: .5; }
+/* Light and dark stripes, so that the bar as a whole stays as bright as the others. */
+.asked { --stripes: repeating-linear-gradient(135deg, rgb(0 0 0 / .1) 0 8px, rgb(255 255 255 / .17) 8px 13px); }
+.bar.asked .shape { background: var(--stripes), var(--fill); }
 .bar.selected { outline: 2px solid #fff; outline-offset: -1px; z-index: 2; }
 /* Fills up while a lock is held; the delay keeps a plain click from flashing. */
 .lock .holding::after, .bar.holding::after, .pin-head.holding::after, .pin.holding .pin-label::after { content: ""; position: absolute; inset: 0; background: rgb(255 255 255 / .35); transform-origin: left; animation: hold .4s .1s linear both; }
@@ -362,10 +366,9 @@ h3 { font-size: 12px; font-weight: 600; padding-top: 4px; }
 .pin, .pin-head { position: absolute; }
 .pin { width: 2px; margin-left: -1px; background: var(--fill); pointer-events: none; z-index: 0; }
 .pin-head { top: 2px; width: 18px; margin-left: -9px; height: 22px; cursor: grab; touch-action: none; filter: drop-shadow(0 0 1px var(--well)); }
-.pin-head span { display: grid; place-items: center; height: 100%; padding-bottom: 5px; background: var(--fill); color: var(--on-fill); clip-path: polygon(0 0, 100% 0, 100% 68%, 50% 100%, 0 68%); }
+.pin-head span { display: grid; place-items: center; height: 100%; padding-bottom: 5px; background: var(--stripes, none), var(--fill); color: var(--on-fill); clip-path: polygon(0 0, 100% 0, 100% 68%, 50% 100%, 0 68%); }
 .pin-head.selected { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
 .pin-label { position: absolute; bottom: 0; left: 2px; padding: 0 7px 0 5px; white-space: nowrap; color: var(--muted); pointer-events: auto; cursor: grab; touch-action: none; border-radius: 0 4px 4px 0; }
-.pin.changed:not(.locked) .pin-label { color: var(--fill); }
 /* Just right of the line: drag to give the pin a length. */
 .pin .grip { left: 2px; width: 10px; pointer-events: auto; touch-action: none; }
 .pin.selected .pin-label { box-shadow: inset 0 0 0 2px #fff; }
@@ -412,6 +415,7 @@ button.note-row { cursor: pointer; }
 
 /* Small: only what fits stays in words. */
 @media (max-width: 599px) {
+  .controls { columns: 1; }
   .ai-state.waiting b { display: none; }
   .letter { display: none; }
   .menu { position: static; }

@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { diffPlots } from '../core/diff.ts';
 import { arrange } from '../core/layout.ts';
 import type { Range } from '../core/notes.ts';
 import type { BarType } from '../core/schema.ts';
@@ -73,7 +72,6 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
   const videoPlot = viewing ?? base;
   const render = videoPlot && draft.renders.find((item) => item.version === videoPlot.version);
   const showsOutput = output && !!render;
-  const diff = useMemo(() => (viewing ? null : diffPlots(base, draft)), [viewing, base, draft]);
   const total = totalDuration(plot.bars);
   useEffect(() => player.setDuration(total), [player, total]);
   useEffect(() => void (player.loop = settings.loop), [player, settings.loop]);
@@ -200,8 +198,8 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
           <Split name="timeline" label={words.splitTimeline} onReset={() => onSettings({ timeline: null })} size={timeline} onSize={(size) => onSettings({ timeline: Math.max(0, size) })} />
         </>
       )}
-      <Deck onMark={setMark} onAdd={(type, start, duration) => create(type, start, 0, duration)} />
-      <Timeline plot={plot} diff={diff} mark={mark} onLanes={setLanes} onCreate={create} onSelectBar={() => open('bar')} />
+      <Deck loop={settings.loop} onLoop={(loop) => onSettings({ loop })} onMark={setMark} onAdd={(type, start, duration) => create(type, start, 0, duration)} />
+      <Timeline plot={plot} mark={mark} onLanes={setLanes} onCreate={create} onSelectBar={() => open('bar')} />
       <Inspector width={room} sides={settings.sides} recent={recent} onOpen={open}
         onMove={(tab, side) => { onSettings({ sides: { ...settings.sides, [tab]: side } }); open(tab); }}
         notes={<Notes arrived={arrived} onSeen={editor.seen} onPoint={setRange} onOpen={open} />}

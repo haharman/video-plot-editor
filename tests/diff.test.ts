@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { diffPlots, formatDiff, hasContentChanges } from '../src/core/diff.ts';
+import { diffPlots, formatDiff, hasContentChanges, newlyAsked } from '../src/core/diff.ts';
 import { moveBars, resizeBar } from '../src/core/timeline.ts';
 import { plot } from './helpers.ts';
 
@@ -128,4 +128,21 @@ Rules (for every version)
 - Short subtitles
 - No red
 `);
+});
+
+test('only what was asked for since the last handover counts as new', () => {
+  const ask = (id: string, text: string) => ({ instructions: [{ id, text }] });
+  const handed = plot({ bars: [
+    { id: 'a', type: 'video', start: 0, duration: 1, ...ask('i1', 'Slower') },
+    { id: 'b', type: 'video', start: 1, duration: 1 },
+    { id: 'n', type: 'instruction', text: 'Faster here', start: 1, duration: 0 },
+  ] });
+  const now = (change: object) => plot({ bars: handed.bars.map((bar) => (bar.id === 'b' ? { ...bar, ...change } : bar)) }).bars;
+  expect([...newlyAsked(handed.bars, [null, null])]).toEqual(['a', 'n']);
+  expect([...newlyAsked(handed.bars, [null, handed])]).toEqual([]);
+  // Edits by hand are no instruction.
+  expect([...newlyAsked(now({ text: 'Other', duration: 3 }), [null, handed])]).toEqual([]);
+  expect([...newlyAsked(now(ask('i2', 'Brighter')), [null, handed])]).toEqual(['b']);
+  // An instruction in new words is a new one.
+  expect([...newlyAsked(handed.bars.map((bar) => (bar.id === 'n' ? { ...bar, text: 'Slower here' } : bar)), [handed, null])]).toEqual(['n']);
 });

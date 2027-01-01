@@ -232,3 +232,10 @@ export function formatDiff(diff: PlotDiff, lang: Lang = 'en'): string {
   if (diff.locked.length) lines.push(`${w.locked}: ${diff.locked.join(', ')}`);
   return lines.join('\n').trimEnd();
 }
+
+/** The bars with an instruction that is in none of the plots before, neither open nor in these words. Instructions given as bars count too. */
+export function newlyAsked(bars: Bar[], before: (Plot | null)[]): Set<string> {
+  const asks = (bar: Bar) => [...(bar.type === 'instruction' ? [{ id: bar.id, text: bar.text }] : []), ...bar.instructions].map(({ id, text }) => `${id}\n${text}`);
+  const known = new Set(before.flatMap((plot) => plot?.bars.flatMap(asks) ?? []));
+  return new Set(bars.filter((bar) => asks(bar).some((ask) => !known.has(ask))).map((bar) => bar.id));
+}
