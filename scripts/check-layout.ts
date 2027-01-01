@@ -117,7 +117,7 @@ async function openBrowser(profile: string) {
   socket.addEventListener('close', () => {
     if (closing) return;
     console.error(`The browser ended by itself, ${where}.\n${said.slice(-1500)}`);
-    // Seen only in its first seconds, with nothing wrong in the editor. Everything is checked again, not only the rest.
+    // Happens now and then at any point, for a reason not known. Everything is checked again, not only the rest.
     const attempt = Number(process.env.LAYOUT_ATTEMPT ?? 1);
     if (attempt === ATTEMPTS) process.exit(2);
     console.error('Starting again.');
