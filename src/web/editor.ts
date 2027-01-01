@@ -20,6 +20,8 @@ export interface EditorState {
   canUndo: boolean;
   canRedo: boolean;
   error: string | null;
+  /** The draft differs from the file. */
+  unsaved: boolean;
   ai: AiStatus;
 }
 
@@ -34,7 +36,7 @@ const MERGE_WINDOW = 1000;
 export class Editor {
   state: EditorState = {
     ready: false, draft: EMPTY, pending: null, pendingPlot: null, base: null, viewing: null, report: null,
-    selection: [], canUndo: false, canRedo: false, error: null, ai: { waiting: false, handed: null, read: null, command: '', dir: '' },
+    selection: [], canUndo: false, canRedo: false, error: null, unsaved: false, ai: { waiting: false, handed: null, read: null, command: '', dir: '' },
   };
   readonly backend: Backend;
   private readonly listeners = new Set<() => void>();
@@ -45,6 +47,7 @@ export class Editor {
   private redoStack: Plot[] = [];
   private lastEdit = { key: '', at: 0 };
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private autosave = true;
   /** Backend calls run one after another. */
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -164,12 +167,21 @@ export class Editor {
     }
   };
 
-  handOff = (quality: Quality): Promise<void> => this.act(() => this.backend.handOff(this.revision, quality));
-  recall = (): Promise<void> => this.act(() => this.backend.recall());
+  /** What is handed over is always saved first, also without autosave. */
+  handOff = async (quality: Quality): Promise<void> => {
+    this.save();
+    await this.enqueue(async () => this.receive(await this.backend.handOff(this.revision, quality)));
+  };
+  recall = async (): Promise<void> => {
+    if (this.autosave) this.save();
+    await this.enqueue(async () => this.receive(await this.backend.recall()));
+  };
 
-  private async act(action: () => Promise<RemoteState>): Promise<void> {
-    this.flush();
-    await this.enqueue(async () => this.receive(await action()));
+  /** Switching it on saves what is still open. */
+  setAutosave(on: boolean): void {
+    this.autosave = on;
+    if (on) this.save();
+    else clearTimeout(this.timer);
   }
 
   private travel(from: 'undoStack' | 'redoStack', to: 'undoStack' | 'redoStack'): void {
@@ -185,10 +197,10 @@ export class Editor {
   private replace(draft: Plot): void {
     this.set({ draft });
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.flush(), SAVE_DELAY);
+    if (this.autosave) this.timer = setTimeout(this.save, SAVE_DELAY);
   }
 
-  private flush(): void {
+  save = (): void => {
     clearTimeout(this.timer);
     void this.enqueue(async () => {
       for (let attempt = 0; this.state.draft !== this.saved && attempt < 5; attempt++) {
@@ -204,7 +216,7 @@ export class Editor {
         }
       }
     });
-  }
+  };
 
   private enqueue(task: () => Promise<void>): Promise<void> {
     const run = this.queue.then(task).catch((error: unknown) => this.set({ error: (error as Error).message }));
@@ -243,6 +255,7 @@ export class Editor {
 
   private set(change: Partial<EditorState>): void {
     this.state = { ...this.state, ...change, canUndo: this.undoStack.length > 0, canRedo: this.redoStack.length > 0 };
+    this.state.unsaved = this.state.draft !== this.saved;
     this.listeners.forEach((listener) => listener());
   }
 }

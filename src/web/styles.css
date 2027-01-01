@@ -96,6 +96,7 @@ button.ai-state:hover, .ai-state.on { background: var(--raise); color: var(--tex
 .notes:hover { color: var(--text); }
 .menus { display: flex; }
 .menu { position: relative; }
+.unsaved { width: 7px; height: 7px; flex: none; margin: 0 3px; border-radius: 50%; background: var(--text); }
 .menu-name { height: 31px; padding: 0 9px; }
 .menu-name:hover, .menu-name.on { background: #5f5f5f; }
 .popover { position: absolute; top: 31px; left: 0; z-index: 20; width: max-content; min-width: 190px; max-width: 320px; max-height: calc(100vh - 44px); overflow: auto; background: var(--panel); border: 1px solid var(--raise); padding: 4px; box-shadow: 0 10px 30px rgb(0 0 0 / .45); white-space: normal; }

@@ -11,6 +11,7 @@ const ACCENT = '#bebebe';
 export interface Settings extends Chosen {
   lang: 'ja' | 'en';
   colors: Colors;
+  autosave: boolean;
 }
 
 export const DEFAULT_COLORS: Colors = { video: '#4a78ad', subtitle: '#8460a8', audio: '#357a5a', instruction: '#96692a' };
@@ -19,6 +20,7 @@ const KEY = 'video-plot-editor';
 const defaults = (): Settings => ({
   lang: navigator.language.startsWith('ja') ? 'ja' : 'en',
   colors: DEFAULT_COLORS,
+  autosave: true,
   top: null,
   left: null,
   preview: null,

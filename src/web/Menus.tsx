@@ -3,6 +3,7 @@ import { PlotSchema } from '../core/schema.ts';
 import { POINT_SPAN, tidyLanes } from '../core/timeline.ts';
 import { useApp, useEditorState } from './context.ts';
 import { baseName, downloadName } from './filename.ts';
+import { Icon } from './icons.tsx';
 import { BAR_COLORS, type Colors, type Settings } from './settings.ts';
 
 type Name = 'file' | 'edit' | 'view' | 'help';
@@ -84,7 +85,7 @@ export function Menus({ settings, onSettings }: Props) {
     }
   }
 
-  function save() {
+  function exportFile() {
     const plot = editor.shown;
     const url = URL.createObjectURL(new Blob([`${JSON.stringify(plot, null, 2)}\n`], { type: 'application/json' }));
     const link = document.createElement('a');
@@ -102,9 +103,14 @@ export function Menus({ settings, onSettings }: Props) {
   const content: Record<Name, () => React.ReactNode> = {
     file: () => (
       <>
+        {item(words.save, editor.save, { off: viewing !== null, keys: 'Ctrl+S' })}
+        <button className="row" role="menuitemcheckbox" aria-checked={settings.autosave} onClick={() => onSettings({ autosave: !settings.autosave })}>
+          <span>{words.autosave}</span><span className="tick">{settings.autosave && <Icon name="check" size={12} />}</span>
+        </button>
+        <hr />
         <button className="row" role="menuitem" disabled={viewing !== null} onClick={() => file.current?.click()}><span>{words.importJson}</span></button>
         {problem !== null && <p className="problem">{words.badFile}<br />{problem}</p>}
-        {item(words.exportJson, save)}
+        {item(words.exportJson, exportFile)}
       </>
     ),
     edit: () => (

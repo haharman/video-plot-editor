@@ -26,7 +26,7 @@ interface Props {
 
 export function Header({ settings, onSettings, onView, onRestore, onAsk }: Props) {
   const { editor, words } = useApp();
-  const { draft, viewing, pending, base, ai } = useEditorState();
+  const { draft, viewing, pending, base, ai, unsaved } = useEditorState();
   const open = openQuestions(draft);
   const [sending, setSending] = useState<'busy' | 'leaving' | null>(null);
   /** Set for a moment after the prompt was copied: whether it worked. */
@@ -58,6 +58,8 @@ export function Header({ settings, onSettings, onView, onRestore, onAsk }: Props
       </div>
       <div className="document">
         <FileName />
+        {/* With autosave it would only flash up. */}
+        {unsaved && !settings.autosave && <i className="unsaved" role="img" aria-label={words.unsaved} title={words.unsaved} />}
         <Versions onView={onView} />
         {(viewing ? draft.renders.some((render) => render.version === viewing.version) : base) && <button className="tool notes" aria-label={words.notes} title={words.notes} onClick={() => void editor.openReport()}><Icon name="notes" size={14} /></button>}
       </div>

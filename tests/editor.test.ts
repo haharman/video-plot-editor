@@ -156,3 +156,34 @@ test('a handed-over version can be looked at, until it is delivered or taken bac
   await settle();
   expect(editor.state.viewing).toBeNull();
 });
+
+test('without autosave only saving by hand writes, and changes from elsewhere still come in', async () => {
+  const { editor, backend, elsewhere, saved } = await started();
+  editor.setAutosave(false);
+  editor.edit(rename('a', 'mine'));
+  await settle();
+  expect(backend.save).not.toHaveBeenCalled();
+  expect(editor.state.unsaved).toBe(true);
+
+  elsewhere(rename('b', 'theirs'));
+  await settle();
+  expect(byId(editor.state.draft.bars, 'a').text).toBe('mine');
+  expect(byId(editor.state.draft.bars, 'b').text).toBe('theirs');
+  expect(byId(saved().bars, 'a').text).toBe('A');
+  await editor.recall();
+  expect(backend.save).not.toHaveBeenCalled();
+
+  editor.save();
+  await settle();
+  expect(byId(saved().bars, 'a').text).toBe('mine');
+  expect(editor.state.unsaved).toBe(false);
+
+  // What goes to the AI is always saved, and so is what was open when autosave comes back on.
+  editor.edit(rename('a', 'for the AI'));
+  await editor.handOff('draft');
+  expect(byId(saved().bars, 'a').text).toBe('for the AI');
+  editor.edit(rename('a', 'last'));
+  editor.setAutosave(true);
+  await settle();
+  expect(byId(saved().bars, 'a').text).toBe('last');
+});

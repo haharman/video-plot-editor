@@ -21,6 +21,13 @@ export function App({ editor, player }: { editor: Editor; player: Player }) {
   const words = WORDS[settings.lang];
   const app = useMemo(() => ({ editor, player, words }), [editor, player, words]);
   useEffect(() => editor.start(), [editor]);
+  useEffect(() => editor.setAutosave(settings.autosave), [editor, settings.autosave]);
+  useEffect(() => {
+    // The browser asks before it throws changes away.
+    const onLeave = (e: BeforeUnloadEvent) => { if (!settings.autosave && editor.getState().unsaved) e.preventDefault(); };
+    addEventListener('beforeunload', onLeave);
+    return () => removeEventListener('beforeunload', onLeave);
+  }, [editor, settings.autosave]);
   useEffect(() => void (document.documentElement.lang = settings.lang), [settings.lang]);
   return (
     <AppContext value={app}>
@@ -73,6 +80,10 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
   keys.current = (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      return editor.save();
+    }
     if (typing(e.target)) return;
     const { selection } = editor.state;
     const control = e.ctrlKey || e.metaKey;
