@@ -12,7 +12,8 @@
   "scripts": {
     "build": "vite build",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:layout": "node scripts/check-layout.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

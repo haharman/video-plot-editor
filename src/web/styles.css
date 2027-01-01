@@ -161,8 +161,9 @@ video { width: 100%; height: 100%; display: block; background: #000; }
 .clip.on { visibility: visible; }
 
 /* Input */
-.input { position: relative; display: flex; min-width: 0; min-height: 0; background: var(--panel); border-top: 1px solid var(--line); }
-.pane { flex: 1; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
+.input { --label: 3em; position: relative; display: flex; min-width: 0; min-height: 0; background: var(--panel); border-top: 1px solid var(--line); }
+/* Nothing in a pane gets out of it, however it is placed: what has to, goes through a portal. */
+.pane { position: relative; overflow: hidden; flex: 1; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
 .pane.left:has(~ .pane) { flex: 0 0 var(--first); }
 .pane ~ .pane { border-left: 1px solid var(--line); }
 /* Liquid Glass: drawn on one canvas behind everything (liquid.ts). The panes are sheets of it, the header and the timeline
@@ -173,7 +174,7 @@ video { width: 100%; height: 100%; display: block; background: #000; }
 /* Bars pass under the seconds and can be seen through them. */
 .glass ~ .tl .ruler { background: rgb(28 28 28 / .5); backdrop-filter: blur(10px) saturate(1.5); }
 .app > .glass ~ .input { gap: 8px; padding: 8px; border: 0; background: none; }
-.glass ~ .input .pane { position: relative; border: 0; border-radius: 18px; overflow: hidden; }
+.glass ~ .input .pane { border: 0; border-radius: 18px; }
 .glass ~ .input .pane.left:has(~ .pane) { flex-basis: calc(var(--first) - 12px); }
 .glass ~ .input .pane .tabs { padding: 2px 8px 0 14px; }
 .glass ~ .input .pane .body { padding-inline: 14px; }
@@ -215,7 +216,6 @@ textarea.field { overflow: hidden; }
 /* Every label sits to the left of its field, in one column. */
 .number, .line-field { display: grid; grid-template-columns: var(--label) minmax(0, 1fr); align-items: center; gap: 6px; min-width: 0; }
 .line-field > span { color: var(--muted); align-self: start; padding-top: 3px; }
-.input { --label: 3em; }
 .input:lang(en) { --label: 4em; }
 .label-text { color: var(--muted); white-space: nowrap; }
 select.field option { background: var(--panel); }
