@@ -46,6 +46,8 @@ export function parsePlot(json: string, source: string): Plot {
 export class Store {
   readonly dir: string;
   private readonly git: Git;
+  /** Finished versions never change, so each is read from Git once. */
+  private readonly finished = new Map<number, Plot>();
 
   constructor(dir: string) {
     this.dir = resolve(dir);
@@ -91,7 +93,7 @@ export class Store {
   /** The plot of a past version: as finished by the AI, or as handed over when it is not finished. */
   version(version: number): Plot {
     const { handed, finished } = this.versions();
-    if (finished.includes(version)) return this.readVersion(resultTag(version));
+    if (finished.includes(version)) return this.readFinished(version);
     if (handed.includes(version)) return this.readVersion(handedTag(version));
     throw new StoreError(`There is no v${version}.`);
   }
@@ -100,7 +102,7 @@ export class Store {
   diff(version?: number): PlotDiff {
     const target = version === undefined ? this.readDraft().plot : this.readVersion(this.handed(version));
     const base = this.versions().finished.filter((v) => v < target.version).at(-1);
-    return diffPlots(base === undefined ? null : this.readVersion(resultTag(base)), target);
+    return diffPlots(base === undefined ? null : this.readFinished(base), target);
   }
 
   /** The plot exactly as it was handed over. */
@@ -194,12 +196,18 @@ export class Store {
   private versions(): { handed: number[]; finished: number[] } {
     const handed: number[] = [];
     const finished: number[] = [];
-    for (const tag of this.git.tags('plot/v*')) {
-      const match = /^plot\/v(\d+)(-result)?$/.exec(tag);
+    for (const tag of this.git.tags('plot')) {
+      const match = /^v(\d+)(-result)?$/.exec(tag);
       if (match) (match[2] ? finished : handed).push(Number(match[1]));
     }
     const ascending = (a: number, b: number) => a - b;
     return { handed: handed.sort(ascending), finished: finished.sort(ascending) };
+  }
+
+  private readFinished(version: number): Plot {
+    const plot = this.finished.get(version) ?? this.readVersion(resultTag(version));
+    this.finished.set(version, plot);
+    return plot;
   }
 
   private readVersion(tag: string): Plot {

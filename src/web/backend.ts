@@ -1,0 +1,49 @@
+import type { Plot } from '../core/schema.ts';
+
+export interface RemoteState {
+  plot: Plot;
+  revision: string;
+  pending: number | null;
+}
+
+/** Saving lost a race: the plot changed elsewhere. */
+export class StaleSave extends Error {}
+
+/** Where the plot lives. The local server is one; the online demo will be another. */
+export interface Backend {
+  load(): Promise<RemoteState>;
+  save(plot: Plot, revision: string): Promise<RemoteState>;
+  handOff(revision: string): Promise<RemoteState>;
+  recall(): Promise<RemoteState>;
+  version(version: number): Promise<Plot>;
+  /** Calls back whenever the plot may have changed elsewhere. Returns the way to stop. */
+  subscribe(onChange: () => void): () => void;
+  mediaUrl(path: string): string;
+}
+
+async function call<T>(method: string, path: string, data?: unknown): Promise<T> {
+  const response = await fetch(path, {
+    method,
+    ...(data === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }),
+  });
+  const result = await response.json();
+  if (response.status === 409) throw new StaleSave(result.error);
+  if (!response.ok) throw new Error(result.error);
+  return result as T;
+}
+
+export const localServer: Backend = {
+  load: () => call('GET', '/api/state'),
+  save: (plot, revision) => call('PUT', '/api/plot', { plot, revision }),
+  handOff: (revision) => call('POST', '/api/handoff', { revision }),
+  recall: () => call('POST', '/api/recall', {}),
+  version: (version) => call('GET', `/api/versions/${version}`),
+  subscribe(onChange) {
+    const events = new EventSource('/api/events');
+    events.addEventListener('change', onChange);
+    // Also after a dropped connection: something may have happened in between.
+    events.addEventListener('open', onChange);
+    return () => events.close();
+  },
+  mediaUrl: (path) => `/media/${path.split('/').map(encodeURIComponent).join('/')}`,
+};

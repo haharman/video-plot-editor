@@ -68,7 +68,10 @@ async function waitForHandoff(store: Store): Promise<number> {
 }
 
 async function serve(store: Store): Promise<void> {
-  const webRoot = fileURLToPath(new URL('./web', import.meta.url));
+  // Run from source, the built editor sits in dist; once built, right next to this file.
+  const built = import.meta.url.endsWith('.ts') ? '../dist/web' : './web';
+  const webRoot = fileURLToPath(new URL(built, import.meta.url));
+  if (!existsSync(webRoot)) throw new StoreError('The editor is not built yet. Run: npm run build');
   const server = createPlotServer(store, webRoot);
   const first = Number(values.port);
   for (let port = first; ; port++) {

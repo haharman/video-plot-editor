@@ -1,0 +1,218 @@
+import { importPlot, rebase } from '../core/merge.ts';
+import { newId, type Bar, type BarType, type Plot } from '../core/schema.ts';
+import { POINT_SPAN, settleLanes } from '../core/timeline.ts';
+import { StaleSave, type Backend, type RemoteState } from './backend.ts';
+
+export interface EditorState {
+  ready: boolean;
+  draft: Plot;
+  /** The version the AI is working on, and the plot it got. */
+  pending: number | null;
+  pendingPlot: Plot | null;
+  /** The plot behind the newest video. Changes are shown against it. */
+  base: Plot | null;
+  /** A past version being looked at. null: the draft. */
+  viewing: Plot | null;
+  selection: string[];
+  canUndo: boolean;
+  canRedo: boolean;
+  error: string | null;
+}
+
+const EMPTY: Plot = {
+  schemaVersion: 1, title: '', version: 1, fps: 30, width: 1920, height: 1080,
+  bars: [], instructions: [], history: [], renders: [],
+};
+const SAVE_DELAY = 300;
+const MERGE_WINDOW = 1000;
+
+/** Holds the draft, saves it, and folds in what happens elsewhere. */
+export class Editor {
+  state: EditorState = {
+    ready: false, draft: EMPTY, pending: null, pendingPlot: null, base: null, viewing: null,
+    selection: [], canUndo: false, canRedo: false, error: null,
+  };
+  readonly backend: Backend;
+  private readonly listeners = new Set<() => void>();
+  /** The plot as last confirmed by the backend. */
+  private saved = EMPTY;
+  private revision = '';
+  private undoStack: Plot[] = [];
+  private redoStack: Plot[] = [];
+  private lastEdit = { key: '', at: 0 };
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  /** Backend calls run one after another. */
+  private queue: Promise<unknown> = Promise.resolve();
+
+  constructor(backend: Backend) {
+    this.backend = backend;
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+  getState = (): EditorState => this.state;
+
+  /** What is on screen: the draft, or the past version being looked at. */
+  get shown(): Plot {
+    return this.state.viewing ?? this.state.draft;
+  }
+
+  start(): () => void {
+    const refresh = () => void this.enqueue(async () => this.receive(await this.backend.load()));
+    refresh();
+    const stop = this.backend.subscribe(refresh);
+    return () => {
+      stop();
+      clearTimeout(this.timer);
+    };
+  }
+
+  /** Edits the draft. Edits sharing a `key` in quick succession are undone together. */
+  edit(change: (plot: Plot) => Plot, key = ''): void {
+    if (this.state.viewing) return;
+    const { draft } = this.state;
+    const next = change(draft);
+    if (next === draft) return;
+    const now = Date.now();
+    if (!key || key !== this.lastEdit.key || now - this.lastEdit.at > MERGE_WINDOW) {
+      this.undoStack = [...this.undoStack.slice(-199), draft];
+    }
+    this.lastEdit = { key, at: now };
+    this.redoStack = [];
+    this.replace(next);
+  }
+
+  /** Changes bars by id. Locked bars stay as they are. */
+  editBars(ids: string[], change: (bar: Bar) => Bar, key?: string): void {
+    this.edit((plot) => {
+      let touched = false;
+      const bars = plot.bars.map((bar) => {
+        if (!ids.includes(bar.id) || bar.locked) return bar;
+        touched = true;
+        return change(bar);
+      });
+      return touched ? { ...plot, bars } : plot;
+    }, key);
+  }
+
+  setLocked(ids: string[], locked: boolean): void {
+    this.edit((plot) => ({ ...plot, bars: plot.bars.map((bar) => (ids.includes(bar.id) ? { ...bar, locked } : bar)) }));
+  }
+
+  addBar(type: BarType, start: number, lane: number, name: string): void {
+    const id = newId('b', this.state.draft.bars.map((bar) => bar.id));
+    const bar: Bar = {
+      id, type, start, lane, name: type === 'video' ? name : '', text: type === 'subtitle' ? name : '', duration: 2, locked: false,
+      in: { duration: 0, instruction: '' }, out: { duration: 0, instruction: '' }, instructions: [], history: [],
+    };
+    this.edit((plot) => ({ ...plot, bars: settleLanes([...plot.bars, bar], [id], POINT_SPAN) }));
+    this.select([id]);
+  }
+
+  removeBars(ids: string[]): void {
+    this.edit((plot) => {
+      const left = plot.bars.filter((bar) => !ids.includes(bar.id) || bar.locked);
+      return left.length === plot.bars.length ? plot : { ...plot, bars: settleLanes(left, []) };
+    });
+    this.select([]);
+  }
+
+  /** Replaces the draft's content, as one undoable edit. */
+  import(incoming: Plot): void {
+    this.edit((plot) => importPlot(plot, incoming));
+    this.select([]);
+  }
+
+  undo = (): void => this.travel('undoStack', 'redoStack');
+  redo = (): void => this.travel('redoStack', 'undoStack');
+
+  select(selection: string[]): void {
+    this.set({ selection });
+  }
+
+  async view(version: number | null): Promise<void> {
+    try {
+      this.set({ viewing: version === null ? null : await this.backend.version(version), error: null });
+    } catch (error) {
+      this.set({ error: (error as Error).message });
+    }
+  }
+
+  handOff = (): Promise<void> => this.act(() => this.backend.handOff(this.revision));
+  recall = (): Promise<void> => this.act(() => this.backend.recall());
+
+  private async act(action: () => Promise<RemoteState>): Promise<void> {
+    this.flush();
+    await this.enqueue(async () => this.receive(await action()));
+  }
+
+  private travel(from: 'undoStack' | 'redoStack', to: 'undoStack' | 'redoStack'): void {
+    const plot = this[from].at(-1);
+    if (!plot || this.state.viewing) return;
+    this[from] = this[from].slice(0, -1);
+    this[to] = [...this[to], this.state.draft];
+    this.lastEdit = { key: '', at: 0 };
+    // Version and videos are the project's, whatever the snapshot says.
+    this.replace({ ...plot, version: this.state.draft.version, renders: this.state.draft.renders });
+  }
+
+  private replace(draft: Plot): void {
+    this.set({ draft });
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.flush(), SAVE_DELAY);
+  }
+
+  private flush(): void {
+    clearTimeout(this.timer);
+    void this.enqueue(async () => {
+      for (let attempt = 0; this.state.draft !== this.saved && attempt < 5; attempt++) {
+        const sent = this.state.draft;
+        try {
+          const remote = await this.backend.save(sent, this.revision);
+          this.revision = remote.revision;
+          this.saved = sent;
+          this.set({ error: null });
+        } catch (error) {
+          if (!(error instanceof StaleSave)) throw error;
+          await this.receive(await this.backend.load());
+        }
+      }
+    });
+  }
+
+  private enqueue(task: () => Promise<void>): Promise<void> {
+    const run = this.queue.then(task).catch((error: unknown) => this.set({ error: (error as Error).message }));
+    this.queue = run;
+    return run;
+  }
+
+  private async receive(remote: RemoteState): Promise<void> {
+    if (remote.revision !== this.revision) {
+      const { draft } = this.state;
+      const dirty = draft !== this.saved;
+      const base = this.saved;
+      const next = dirty ? rebase(base, draft, remote.plot) : remote.plot;
+      // Older snapshots know nothing of what just arrived; going back to them must not drop it.
+      this.undoStack = this.undoStack.map((plot) => rebase(base, plot, remote.plot));
+      this.redoStack = this.redoStack.map((plot) => rebase(base, plot, remote.plot));
+      this.saved = remote.plot;
+      this.revision = remote.revision;
+      const alive = new Set(next.bars.map((bar) => bar.id));
+      this.set({ draft: next, selection: this.state.selection.filter((id) => alive.has(id)) });
+      if (dirty) this.replace(next);
+    }
+    const newest = Math.max(0, ...remote.plot.renders.map((render) => render.version));
+    const [base, pendingPlot] = await Promise.all([
+      newest === 0 ? null : this.state.base?.version === newest ? this.state.base : this.backend.version(newest),
+      remote.pending === null ? null : this.backend.version(remote.pending),
+    ]);
+    this.set({ ready: true, pending: remote.pending, base, pendingPlot, error: null });
+  }
+
+  private set(change: Partial<EditorState>): void {
+    this.state = { ...this.state, ...change, canUndo: this.undoStack.length > 0, canRedo: this.redoStack.length > 0 };
+    this.listeners.forEach((listener) => listener());
+  }
+}

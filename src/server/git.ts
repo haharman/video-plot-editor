@@ -1,18 +1,21 @@
 import { execFileSync } from 'node:child_process';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
+/** Starting Git takes around 0.1 s on Windows, so this starts it as rarely as it can. */
 export class Git {
   readonly dir: string;
+  private dirs: { own: string; common: string } | undefined;
+
   constructor(dir: string) {
     this.dir = dir;
   }
 
-  run(args: string[], options: { input?: string; env?: Record<string, string> } = {}): string {
+  run(args: string[], input = ''): string {
     try {
       return execFileSync('git', args, {
         cwd: this.dir,
-        input: options.input ?? '',
-        env: { ...process.env, ...options.env },
+        input,
         encoding: 'utf8',
         maxBuffer: 64 * 1024 * 1024,
         stdio: ['pipe', 'pipe', 'pipe'],
@@ -24,25 +27,39 @@ export class Git {
     }
   }
 
-  private ok(args: string[]): string | null {
-    try {
-      return this.run(args).trim();
-    } catch {
-      return null;
-    }
-  }
-
   /** True when `dir` itself is the top of a repository, not a folder inside another one. */
   isRoot(): boolean {
-    return this.ok(['rev-parse', '--show-cdup']) === '';
+    try {
+      const [up, own, common] = this.run(['rev-parse', '--show-cdup', '--absolute-git-dir', '--git-common-dir']).split(/\r?\n/);
+      if (up !== '' || !own || !common) return false;
+      this.dirs = { own, common: resolve(this.dir, common) };
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   init(): void {
     this.run(['init', '-b', 'main']);
   }
 
-  tags(pattern: string): string[] {
-    return this.run(['tag', '--list', pattern]).split('\n').filter(Boolean);
+  /** Names of the tags below `folder`, without that prefix. */
+  tags(folder: string): string[] {
+    const { common } = this.located();
+    const prefix = `refs/tags/${folder}/`;
+    if (existsSync(join(common, 'reftable'))) {
+      return this.run(['for-each-ref', '--format=%(refname)', prefix]).split(/\r?\n/).filter(Boolean).map((ref) => ref.slice(prefix.length));
+    }
+    const loose = join(common, 'refs', 'tags', folder);
+    const packed = join(common, 'packed-refs');
+    const names = new Set(existsSync(loose) ? readdirSync(loose) : []);
+    if (existsSync(packed)) {
+      for (const line of readFileSync(packed, 'utf8').split('\n')) {
+        const ref = line.split(' ')[1];
+        if (ref?.startsWith(prefix)) names.add(ref.slice(prefix.length));
+      }
+    }
+    return [...names].filter((name) => !name.endsWith('.lock'));
   }
 
   read(ref: string, path: string): string {
@@ -54,21 +71,25 @@ export class Git {
   }
 
   /**
-   * Commits exactly `files` on top of HEAD and tags the commit. It never touches the working tree,
-   * so the human's newer draft stays as it is, and it leaves anything else they staged alone.
+   * Commits exactly `files` on top of the current branch and tags the commit. It never touches the
+   * working tree, so the human's newer draft stays as it is, and it leaves other staged work alone.
    */
   commit(files: Record<string, string>, message: string, tag: string): void {
-    const head = this.ok(['rev-parse', '--verify', '-q', 'HEAD']);
-    const env = { GIT_INDEX_FILE: join(this.run(['rev-parse', '--absolute-git-dir']).trim(), 'plot-index') };
-    this.run(head ? ['read-tree', head] : ['read-tree', '--empty'], { env });
-    const entries = Object.entries(files).map(
-      ([path, content]) => `100644,${this.run(['hash-object', '-w', '--stdin'], { input: content }).trim()},${path}`,
-    );
-    for (const entry of entries) this.run(['update-index', '--add', '--cacheinfo', entry], { env });
-    const tree = this.run(['write-tree'], { env }).trim();
-    const commit = this.run(['commit-tree', tree, ...(head ? ['-p', head] : []), '-m', message]).trim();
-    this.run(['tag', tag, commit]);
-    this.run(['update-ref', 'HEAD', commit, ...(head ? [head] : [])]);
-    for (const entry of entries) this.run(['update-index', '--add', '--cacheinfo', entry]);
+    const branch = /^ref: (.+)/.exec(readFileSync(join(this.located().own, 'HEAD'), 'utf8'))?.[1]?.trim();
+    if (!branch) throw new Error('No branch is checked out. Switch to one first, for example: git switch main');
+    const data = (text: string) => `data ${Buffer.byteLength(text)}\n${text}\n`;
+    const parent = this.run(['for-each-ref', '--format=%(objectname)', branch]).trim();
+    this.run(['fast-import', '--quiet'], [
+      `commit ${branch}\nmark :1\ncommitter ${this.run(['var', 'GIT_COMMITTER_IDENT']).trim()}\n${data(message)}`,
+      parent && `from ${parent}\n`,
+      ...Object.entries(files).map(([path, content]) => `M 100644 inline ${path}\n${data(content)}`),
+      `reset refs/tags/${tag}\nfrom :1\n\ndone\n`,
+    ].join(''));
+    this.run(['reset', '-q', '--', ...Object.keys(files)]);
+  }
+
+  private located(): { own: string; common: string } {
+    if (!this.dirs && !this.isRoot()) throw new Error(`${this.dir} is not the top of a Git repository.`);
+    return this.dirs!;
   }
 }

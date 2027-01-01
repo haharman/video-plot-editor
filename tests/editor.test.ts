@@ -1,0 +1,113 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { Plot } from '../src/core/schema.ts';
+import { StaleSave, type Backend, type RemoteState } from '../src/web/backend.ts';
+import { Editor } from '../src/web/editor.ts';
+import { byId, plot } from './helpers.ts';
+
+/** A backend in memory, with a handle for changes made by someone else. */
+function fake() {
+  let remote: RemoteState = {
+    plot: plot({ bars: [{ id: 'a', type: 'video', name: 'A', start: 0, duration: 2 }, { id: 'b', type: 'subtitle', text: 'B', start: 0, duration: 1, lane: 1 }] }),
+    revision: '0', pending: null,
+  };
+  let notify = () => {};
+  const put = (next: Plot) => (remote = { ...remote, plot: next, revision: String(Number(remote.revision) + 1) });
+  const backend: Backend = {
+    load: async () => remote,
+    save: vi.fn(async (next: Plot, revision: string) => {
+      if (revision !== remote.revision) throw new StaleSave('stale');
+      return put(next);
+    }),
+    handOff: async () => remote,
+    recall: async () => remote,
+    version: async () => remote.plot,
+    subscribe: (callback) => ((notify = callback), () => {}),
+    mediaUrl: (path) => path,
+  };
+  const elsewhere = (change: (p: Plot) => Plot, tell = true) => {
+    put(change(remote.plot));
+    if (tell) notify();
+  };
+  return { backend, elsewhere, saved: () => remote.plot };
+}
+const rename = (id: string, name: string) => (p: Plot): Plot => ({ ...p, bars: p.bars.map((bar) => (bar.id === id ? { ...bar, name } : bar)) });
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+const settle = () => vi.advanceTimersByTimeAsync(1000);
+
+async function started() {
+  const server = fake();
+  const editor = new Editor(server.backend);
+  editor.start();
+  await settle();
+  return { ...server, editor };
+}
+
+test('saves once after a burst of edits, and undoes the burst as one', async () => {
+  const { editor, backend, saved } = await started();
+  for (const name of ['x', 'xy', 'xyz']) editor.edit(rename('a', name), 'name:a');
+  await settle();
+  expect(backend.save).toHaveBeenCalledTimes(1);
+  expect(byId(saved().bars, 'a').name).toBe('xyz');
+  editor.undo();
+  await settle();
+  expect(byId(saved().bars, 'a').name).toBe('A');
+  editor.redo();
+  expect(byId(editor.state.draft.bars, 'a').name).toBe('xyz');
+});
+
+test('keeps unsaved edits when something arrives from elsewhere', async () => {
+  const { editor, elsewhere, saved } = await started();
+  editor.edit(rename('a', 'mine'));
+  elsewhere(rename('b', 'theirs'));
+  await settle();
+  for (const list of [editor.state.draft.bars, saved().bars]) {
+    expect([byId(list, 'a').name, byId(list, 'b').name]).toEqual(['mine', 'theirs']);
+  }
+});
+
+test('undo takes back my edit but not what arrived after it', async () => {
+  const { editor, elsewhere } = await started();
+  editor.edit(rename('a', 'mine'));
+  await settle();
+  elsewhere(rename('b', 'theirs'));
+  await settle();
+  expect(editor.state.canUndo).toBe(true);
+  editor.undo();
+  expect(editor.state.draft.bars.map((bar) => bar.name)).toEqual(['A', 'theirs']);
+  editor.redo();
+  expect(editor.state.draft.bars.map((bar) => bar.name)).toEqual(['mine', 'theirs']);
+});
+
+test('an instruction answered meanwhile does not reopen', async () => {
+  const { editor, elsewhere } = await started();
+  const ask = (id: string) => (p: Plot): Plot => ({ ...p, instructions: [...p.instructions, { id, text: id }] });
+  editor.edit(ask('i1'));
+  await settle();
+  editor.edit(ask('i2'));
+  elsewhere((p) => ({ ...p, instructions: [], history: [{ id: 'i1', kind: 'instruction', text: 'i1', response: 'ok', version: 1 }] }));
+  await settle();
+  expect(editor.state.draft.instructions.map((item) => item.id)).toEqual(['i2']);
+  editor.undo();
+  expect(editor.state.draft.instructions).toEqual([]);
+});
+
+test('recovers from a lost race without being told', async () => {
+  const { editor, elsewhere, saved } = await started();
+  elsewhere(rename('b', 'theirs'), false);
+  editor.edit(rename('a', 'mine'));
+  await settle();
+  expect(saved().bars.map((bar) => bar.name)).toEqual(['mine', 'theirs']);
+});
+
+test('locked bars and past versions cannot be edited', async () => {
+  const { editor } = await started();
+  editor.setLocked(['a'], true);
+  editor.editBars(['a', 'b'], (bar) => ({ ...bar, start: 5 }));
+  editor.removeBars(['a', 'b']);
+  expect(editor.state.draft.bars.map((bar) => [bar.id, bar.start])).toEqual([['a', 0]]);
+  await editor.view(1);
+  editor.edit(rename('a', 'no'));
+  expect(byId(editor.state.draft.bars, 'a').name).toBe('A');
+});

@@ -1,0 +1,68 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><title>C 色ゲルの積み木</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+2:wght@400;500;700&display=swap">
+<style>*{box-sizing:border-box;margin:0}html,body{height:100%}body{overflow:hidden;line-height:1.35;font-size:14px;font-feature-settings:"palt" 0}button,input,textarea{font:inherit;color:inherit}b{font-weight:inherit}.ic{flex:none}.num{font-variant-numeric:tabular-nums}.bar,.ghost,.ruler span,.playhead{position:absolute}.lanes,.ruler,.tl{position:relative}.bar{overflow:hidden;white-space:nowrap}.label{position:relative;display:flex;align-items:center;gap:5px;height:100%;overflow:hidden}.label b{overflow:hidden;text-overflow:ellipsis}.fin,.fout{position:absolute;top:0;bottom:0}.fin{left:0}.fout{right:0}.point{overflow:visible}.point .label,.point .label b{overflow:visible}
+:root{--g:#12343f;--d:#0c262f;--t:#eef6f6;--m:#9dbcc3;--v:#f47a5b;--s:#f6d668;--i:#bfe6e4}
+body{background:var(--g);color:var(--t);font-family:"M PLUS 2",sans-serif;font-size:15px;display:grid;grid-template:1fr 340px/1fr}
+.num,.ruler{font-variant-numeric:tabular-nums}
+.top{display:grid;grid-template-columns:1fr 800px 1fr;padding:22px 28px 0}.l h1{font-size:22px;font-weight:700}.ver{margin-top:18px;display:grid;gap:8px;justify-items:start;color:var(--m);font-size:17px}.ver b{color:var(--t);font-weight:700}
+.screen{width:800px;height:450px;background:var(--v);color:#2b120b;display:grid;place-items:center;position:relative;border-radius:10px}.screen h2{font-size:46px;font-weight:700}.screen p{position:absolute;bottom:34px;font-size:25px;font-weight:700;background:#2b120b;color:#fff;padding:4px 14px}
+.ctl{display:flex;gap:16px;align-items:center;padding-top:12px;color:var(--m)}.ctl .num{font-size:22px;color:var(--t);font-weight:500}
+.r{text-align:right;padding-left:28px}.r button{background:var(--t);color:var(--d);border:0;border-radius:10px;padding:14px 20px;font-size:17px;font-weight:700}.r p{margin-top:12px;color:var(--m)}.r .g{margin-top:30px;text-align:left;background:var(--i);color:#10333a;border-radius:10px;padding:12px 14px;display:flex;gap:8px;font-weight:500}
+.tl{background:var(--d);position:relative}.tl>div{position:relative;margin-left:28px}.ruler{height:36px;color:var(--m)}.ruler span{top:9px}
+.bar{border-radius:8px;padding:0 12px;font-weight:700;color:#2b120b}.video{background:var(--v)}.subtitle{background:var(--s);color:#2e2405}.instruction{background:var(--i);color:#10333a}
+.bar.selected{box-shadow:0 0 0 3px #fff}.bar.changed{background-image:repeating-linear-gradient(135deg,transparent 0 9px,rgba(255,255,255,.22) 9px 13px)}
+.fin{background:linear-gradient(to bottom right,var(--d) 50%,transparent 50.5%)}.fout{background:linear-gradient(to bottom left,var(--d) 50%,transparent 50.5%)}
+.bar.point{background:none;color:var(--i);padding:0}.playhead{top:0;height:340px;width:3px;background:#fff}
+.pop{position:absolute;left:1148px;top:236px;width:264px;background:var(--t);color:#12343f;border-radius:10px;padding:14px 16px;z-index:5}.pop h3{font-size:17px;margin-bottom:10px}.pop .f{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}.pop .f span{display:block;color:#4b6b74;font-size:14px}.pop .f b{font-weight:700}.pop p{background:#d3ecea;border-radius:6px;padding:8px 10px}
+html{background:#15181a}body{width:1440px;height:900px;position:relative}
+</style>
+<section class="top"><div class="l"><h1>紹介動画</h1><div class="ver"><b>v3 下書き</b><span>v2</span><span>v1</span></div></div>
+<div><div class="screen"><h2>タイムラインで直す</h2><p>直すのは、間と言葉だけ</p></div><div class="ctl"><span data-icon="play" style="color:#fff;display:flex"></span><span class="num">11.40</span><span>Tab でv2の動画に切り替え</span></div></div>
+<div class="r"><button>AIに渡す</button><p>変更3件、指示4件</p><div class="g"><span data-icon="instruction"></span>全体的にテンポを速く</div></div></section>
+<section class="tl"><div id="tl"></div></section>
+<div class="pop num"><h3>タイムラインで直す</h3><div class="f"><div><span>開始</span><b>9.00</b></div><div><span>終了</span><b>17.00</b></div><div><span>イン</span><b>1.00</b></div><div><span>アウト</span><b>0.00</b></div></div><p>手元の動きがもっと見えるように寄る</p></div>
+<script>
+// The same plot, state and moment for every direction: the v3 draft of this tool's own intro video.
+const T = 11.4, TOTAL = 32;
+const BARS = [
+  { id: 'a', type: 'video', name: 'タイトル', start: 0, dur: 4, lane: 0, in: .5, out: .5, locked: true },
+  { id: 'b', type: 'video', name: 'AIがJSONを書く', start: 4, dur: 6, lane: 0 },
+  { id: 'c', type: 'video', name: 'タイムラインで直す', start: 9, dur: 8, lane: 1, in: 1, selected: true, changed: true, old: { start: 9, dur: 6 } },
+  { id: 'd', type: 'video', name: 'AIに渡す', start: 17, dur: 4, lane: 0, shifted: true },
+  { id: 'e', type: 'video', name: 'v2とv3を見比べる', start: 21, dur: 6, lane: 0, shifted: true },
+  { id: 'f', type: 'video', name: 'ロゴ', start: 27, dur: 4, lane: 0, in: .5, out: 1.5, shifted: true },
+  { id: 's1', type: 'subtitle', name: 'プロットはAIに書かせる', start: 4.5, dur: 3.5, lane: 2 },
+  { id: 's2', type: 'subtitle', name: '直すのは、間と言葉だけ', start: 10, dur: 4, lane: 2, changed: true, oldText: 'タイミングと字幕を調整します', in: .3, out: .3 },
+  { id: 's3', type: 'subtitle', name: '変えたところだけ、作り直す', start: 17.5, dur: 3.5, lane: 1, shifted: true },
+  { id: 's4', type: 'subtitle', name: 'Tabで見比べる', start: 22, dur: 3.5, lane: 1, shifted: true },
+  { id: 'n1', type: 'instruction', name: 'ここでテンポを上げる', start: 12, dur: 4, lane: 3 },
+  { id: 'n2', type: 'instruction', name: 'クリック音', start: 18.5, dur: 0, lane: 2 },
+];
+const ICON = {
+  video: '<path d="M1.5 3h11v8h-11zM5.5 5.2v3.6L8.8 7z"/>',
+  subtitle: '<path d="M1.5 3h11v8h-11zM3.5 8.8h7M5 6.6h4"/>',
+  instruction: '<path d="M2 12l.7-2.9L9.6 2.2l2.2 2.2-6.9 6.9z"/>',
+  lock: '<path d="M3 6.5h8V12H3zM4.8 6.5V4.4a2.2 2.2 0 014.4 0v2.1"/>',
+  play: '<path d="M4 2.5v9l7-4.5z" fill="currentColor"/>',
+};
+const icon = (n) => `<svg class="ic" viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[n]}</svg>`;
+const fmt = (t) => t.toFixed(2);
+
+function timeline({ px, lane, gap = 4, step = 2, ghosts = false }) {
+  const lanes = Math.max(...BARS.map((b) => b.lane)) + 1;
+  const ruler = Array.from({ length: Math.floor(TOTAL / step) + 1 }, (_, i) => `<span style="left:${i * step * px}px">${i * step}</span>`).join('');
+  const bars = BARS.map((b) => {
+    const cls = ['bar', b.type, b.selected && 'selected', b.changed && 'changed', b.shifted && 'shifted', b.locked && 'locked', !b.dur && 'point'].filter(Boolean).join(' ');
+    const top = b.lane * (lane + gap);
+    const ghost = ghosts && b.old ? `<i class="ghost" style="left:${b.old.start * px}px;width:${b.old.dur * px}px;top:${top}px;height:${lane}px"></i>` : '';
+    return `${ghost}<div class="${cls}" style="left:${b.start * px}px;width:${b.dur ? b.dur * px - 1 : lane}px;top:${top}px;height:${lane}px">
+      ${b.in ? `<i class="fin" style="width:${b.in * px}px"></i>` : ''}${b.out ? `<i class="fout" style="width:${b.out * px}px"></i>` : ''}
+      <span class="label" style="padding-left:${(b.in || 0) * px * .6}px">${icon(b.type)}<b>${b.name}</b>${b.locked ? icon('lock') : ''}</span></div>`;
+  }).join('');
+  return `<div class="ruler">${ruler}</div><div class="lanes" style="height:${lanes * (lane + gap)}px">${bars}</div><div class="playhead" style="left:${T * px}px"></div>`;
+}
+document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon) + el.innerHTML));
+const fit = () => { document.body.style.zoom = Math.min(innerWidth / 1440, innerHeight / 900); };
+addEventListener('resize', fit);
+fit();
+</script><script>document.getElementById('tl').innerHTML=timeline({px:43,lane:62,gap:8,step:5})</script></html>

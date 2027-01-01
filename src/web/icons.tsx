@@ -1,0 +1,29 @@
+const PATHS = {
+  video: 'M1.5 3h11v8h-11zM5.5 5.2v3.6L8.8 7z',
+  subtitle: 'M1.5 3h11v8h-11zM3.5 8.8h7M5 6.6h4',
+  instruction: 'M2 12l.7-2.9L9.6 2.2l2.2 2.2-6.9 6.9z',
+  lock: 'M3 6.5h8V12H3zM4.8 6.5V4.4a2.2 2.2 0 014.4 0v2.1',
+  unlock: 'M3 6.5h8V12H3zM4.8 6.5V4.4a2.2 2.2 0 014.2-.9',
+  check: 'M2.5 7.5l3 3 6-7',
+  close: 'M3.5 3.5l7 7M10.5 3.5l-7 7',
+  plus: 'M7 2.5v9M2.5 7h9',
+  minus: 'M2.5 7h9',
+  undo: 'M5 3L2.5 5.5 5 8M2.5 5.5h5.7a3 3 0 010 6H5.5',
+  redo: 'M9 3l2.5 2.5L9 8M11.500 5.5H5.8a3 3 0 000 6h2.700',
+  menu: 'M2.500 4h9M2.500 7h9M2.500 10h9',
+  warning: 'M7 2.300l5.200 9.200H1.800zM7 6v2.500M7 9.900v.1',
+  play: 'M4 2.5v9l7-4.5z',
+  pause: 'M4.800 3v8M9.200 3v8',
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name, size = 15 }: { name: IconName; size?: number }) {
+  return (
+    <svg className="ic" viewBox="0 0 14 14" width={size} height={size} aria-hidden="true"
+      fill={name === 'play' ? 'currentColor' : 'none'} stroke="currentColor"
+      strokeWidth={name === 'pause' ? 2.4 : 1.3} strokeLinejoin="round" strokeLinecap="round">
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}

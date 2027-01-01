@@ -4,7 +4,9 @@
 
 Let an AI draft a video plot, adjust it yourself on a timeline, and have the AI rework only what you changed.
 
-> **Work in progress.** The plot format, diff, merge, local server and `plot` command work and are tested. The editor screen is not built yet.
+![The editor: preview, input panel and timeline. Only what changed since the last video is coloured.](docs/editor.jpg)
+
+> **Work in progress.** The editor and the `plot` command work. Still to come: a Claude Code skill that runs the loop for you, an online demo, and a sample video made with this tool.
 
 ## The loop
 
@@ -15,7 +17,7 @@ Let an AI draft a video plot, adjust it yourself on a timeline, and have the AI 
 
 A version is a plot and the video made from it. You can keep editing while the AI works: your edits become the next version, and where both of you changed the same thing, yours wins.
 
-## Try the command line
+## Try it
 
 Needs Node 22.18 or later, and Git.
 
@@ -23,9 +25,18 @@ Needs Node 22.18 or later, and Git.
 git clone https://github.com/haharman/video-plot-editor
 cd video-plot-editor
 npm install
-npm test
-node src/cli.ts --help
+npm run build
+node src/cli.ts init my-video
+node src/cli.ts open my-video
 ```
+
+Then open http://localhost:5177. Double-click an empty lane to add a bar; the menu lists the other controls. The editor is in English and Japanese.
+
+Your project is a plain folder with `plot.json` and its own Git repository. Each version is a Git tag, and video files are left out of Git.
+
+## What the AI reads
+
+`node src/cli.ts --help` lists the commands for the AI.
 
 `plot diff` is what the AI works from:
 

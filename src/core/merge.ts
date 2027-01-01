@@ -158,8 +158,14 @@ export function rebase(base: Plot, ours: Plot, theirs: Plot): Plot {
     const b = before.get(bar.id);
     if (!remoteIds.has(bar.id) && (!b || !same(b, bar))) bars.push(bar);
   }
+  // An instruction answered in the meantime must not come back as open.
+  const answered = new Set([theirs, ...theirs.bars].flatMap((owner) => owner.history.map((entry) => entry.id)));
+  const open = <T extends Owner>(owner: T): T =>
+    owner.instructions.some((item) => answered.has(item.id))
+      ? { ...owner, instructions: owner.instructions.filter((item) => !answered.has(item.id)) }
+      : owner;
   // Version and renders belong to the project, never to an unsaved edit.
-  return { ...pick(base, ours, theirs), bars, version: theirs.version, renders: theirs.renders };
+  return { ...open(pick(base, ours, theirs)), bars: bars.map(open), version: theirs.version, renders: theirs.renders };
 }
 
 /** Brings outside JSON in as the draft. The project keeps its own version number and videos. */

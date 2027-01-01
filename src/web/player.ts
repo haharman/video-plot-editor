@@ -1,0 +1,102 @@
+export const RATES = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
+
+interface Media {
+  element: HTMLVideoElement;
+  /** The video may come from another version, where the same scene sits at another time. */
+  toMedia: (time: number) => number;
+  toTimeline: (time: number) => number;
+}
+
+/** The playhead. While a video is attached and playing, the video is the clock. */
+export class Player {
+  time = 0;
+  playing = false;
+  rate = 1;
+  duration = 0;
+  private media: Media | null = null;
+  private frame = 0;
+  private last = 0;
+  private readonly listeners = new Set<() => void>();
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  seek(time: number): void {
+    this.time = Math.min(Math.max(0, time), this.duration);
+    if (this.media) this.media.element.currentTime = this.media.toMedia(this.time);
+    this.emit();
+  }
+
+  toggle = (): void => (this.playing ? this.pause() : this.play());
+
+  play(): void {
+    if (this.duration === 0) return;
+    if (this.time >= this.duration - 0.01) this.seek(0);
+    this.playing = true;
+    this.last = performance.now();
+    this.startMedia();
+    cancelAnimationFrame(this.frame);
+    this.frame = requestAnimationFrame(this.tick);
+    this.emit();
+  }
+
+  pause(): void {
+    // Frames can be far apart; stop where the video really is.
+    if (this.playing && this.media) this.time = Math.min(this.duration, this.media.toTimeline(this.media.element.currentTime));
+    this.playing = false;
+    cancelAnimationFrame(this.frame);
+    this.media?.element.pause();
+    this.emit();
+  }
+
+  setRate(rate: number): void {
+    this.rate = rate;
+    if (this.media) this.media.element.playbackRate = rate;
+    this.emit();
+  }
+
+  setDuration(duration: number): void {
+    this.duration = duration;
+    if (this.time > duration) this.seek(duration);
+  }
+
+  attach(media: Media): () => void {
+    this.media = media;
+    media.element.playbackRate = this.rate;
+    media.element.currentTime = media.toMedia(this.time);
+    if (this.playing) this.startMedia();
+    return () => {
+      if (this.media !== media) return;
+      media.element.pause();
+      this.media = null;
+      this.last = performance.now();
+    };
+  }
+
+  private startMedia(): void {
+    // Rejects when a pause or a source change comes first; the next play starts it again.
+    this.media?.element.play().catch(() => undefined);
+  }
+
+  private tick = (now: number): void => {
+    if (!this.playing) return;
+    const elapsed = ((now - this.last) / 1000) * this.rate;
+    this.last = now;
+    if (this.media) {
+      const { element, toTimeline } = this.media;
+      if (!element.seeking) this.time = Math.min(this.duration, toTimeline(element.currentTime));
+      if (element.ended) return this.pause();
+    } else {
+      this.time = Math.min(this.duration, this.time + Math.max(0, elapsed));
+      if (this.time >= this.duration) return this.pause();
+    }
+    this.emit();
+    this.frame = requestAnimationFrame(this.tick);
+  };
+
+  private emit(): void {
+    this.listeners.forEach((listener) => listener());
+  }
+}

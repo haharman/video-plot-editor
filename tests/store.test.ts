@@ -58,6 +58,14 @@ test('a full round: import, hand over, keep editing, deliver, diff', () => {
   expect(git('ls-files')).toBe('.gitignore\nplot.json');
 });
 
+test('finds versions after Git packed its refs', () => {
+  store.import(first());
+  store.handOff();
+  git('pack-refs', '--all');
+  expect(store.pending()).toBe(1);
+  expect(Store.open(dir).recall().pending).toBeNull();
+});
+
 test('committing leaves other staged work alone', () => {
   writeFileSync(join(dir, 'notes.txt'), 'mine');
   git('add', 'notes.txt');
