@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { roundTime, newId, type Bar, type HistoryEntry, type Instruction } from '../core/schema.ts';
 import { endOf, fitFades, resizeBar, settleLanes, POINT_SPAN } from '../core/timeline.ts';
-import { barLabel, useApp, useEditorState } from './context.ts';
+import { useApp, useEditorState } from './context.ts';
 import { Icon } from './icons.tsx';
 
 type Tab = 'bar' | 'all';
@@ -21,7 +21,7 @@ export function Inspector({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void 
         <button className={tab === 'all' ? 'on' : ''} aria-pressed={tab === 'all'} onClick={() => onTab('all')}>{words.tabAll}</button>
         <button className={`lock ${locked ? 'locked' : ''}`} aria-pressed={locked} aria-label={locked ? words.unlock : words.lock} title={locked ? words.unlock : words.lock}
           disabled={selected.length === 0 || viewing !== null} onClick={() => editor.setLocked(selection, !locked)}>
-          <Icon name={locked ? 'lock' : 'unlock'} size={18} />
+          <Icon name={locked ? 'lock' : 'unlock'} size={14} />
         </button>
       </div>
       <div className="body">
@@ -41,48 +41,43 @@ export function Inspector({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void 
 
 function BarForm({ bar, disabled }: { bar: Bar; disabled: boolean }) {
   const { editor, words } = useApp();
-  const { base, viewing } = useEditorState();
-  const old = viewing ? undefined : base?.bars.find((item) => item.id === bar.id);
+  const { viewing } = useEditorState();
   const edit = (change: (bar: Bar) => Bar, key?: string) => editor.editBars([bar.id], change, key && `${key}:${bar.id}`);
   const time = (change: (bars: Bar[]) => Bar[], key: string) =>
     editor.edit((plot) => {
       const bars = change(plot.bars);
       return { ...plot, bars: settleLanes(bars, [bar.id], POINT_SPAN) };
     }, `${key}:${bar.id}`);
-  const was = (before: number | undefined, now: number) => (before !== undefined && before !== now ? before : undefined);
-  const textField = bar.type === 'subtitle' ? 'text' : 'name';
-  const before = old && old[textField] !== bar[textField] ? old[textField] : '';
 
   return (
     <>
       {bar.locked && !viewing && <p className="note">{words.lockedNote}</p>}
-      {bar.type !== 'instruction' && (
-        <div>
-          <label className="name"><Icon name={bar.type} size={18} />
-            {bar.type === 'subtitle' ? (
-              <textarea className="field" rows={2} aria-label={words.subtitle} disabled={disabled} value={bar.text} onChange={(e) => edit((b) => ({ ...b, text: e.target.value }), 'text')} />
-            ) : (
-              <input className="field" aria-label={words.name} disabled={disabled} value={bar.name} onChange={(e) => edit((b) => ({ ...b, name: e.target.value }), 'name')} />
-            )}
-          </label>
-          {before && <del>{before}</del>}
-        </div>
+      {bar.type === 'subtitle' && (
+        <label className="line-field"><span>{words.subtitle}</span>
+          <textarea className="field" rows={1} disabled={disabled} value={bar.text} onChange={(e) => edit((b) => ({ ...b, text: e.target.value }), 'text')} />
+        </label>
       )}
-      {bar.type === 'instruction' && <div className="name"><Icon name="instruction" size={18} />{barLabel(bar, words)}</div>}
       {bar.type === 'video' && (
-        <textarea className="field" rows={2} placeholder={words.memo} aria-label={words.memo} disabled={disabled} value={bar.text} onChange={(e) => edit((b) => ({ ...b, text: e.target.value }), 'memo')} />
+        <>
+          <label className="line-field"><span>{words.name}</span>
+            <input className="field" disabled={disabled} value={bar.name} onChange={(e) => edit((b) => ({ ...b, name: e.target.value }), 'name')} />
+          </label>
+          <label className="line-field"><span>{words.content}</span>
+            <textarea className="field" rows={1} placeholder={words.memo} disabled={disabled} value={bar.text} onChange={(e) => edit((b) => ({ ...b, text: e.target.value }), 'memo')} />
+          </label>
+        </>
       )}
       <div className="nums">
-        <NumberField label={words.start} value={bar.start} old={was(old?.start, bar.start)} disabled={disabled}
+        <NumberField label={words.start} value={bar.start} disabled={disabled}
           onChange={(v) => time((bars) => bars.map((b) => (b.id === bar.id ? { ...b, start: v } : b)), 'start')} />
-        <NumberField label={words.duration} value={bar.duration} old={was(old?.duration, bar.duration)} disabled={disabled}
+        <NumberField label={words.duration} value={bar.duration} disabled={disabled}
           onChange={(v) => time((bars) => resizeBar(bars, bar.id, 'end', bar.start + v), 'end')} />
         <NumberField label={words.end} value={endOf(bar)} disabled={disabled}
           onChange={(v) => time((bars) => resizeBar(bars, bar.id, 'end', v), 'end')} />
       </div>
       {bar.type !== 'instruction' && bar.duration > 0 && (['in', 'out'] as const).map((side) => (
         <div className="pair" key={side}>
-          <NumberField label={words[side]} value={bar[side].duration} old={was(old?.[side].duration, bar[side].duration)} disabled={disabled}
+          <NumberField label={words[side]} value={bar[side].duration} disabled={disabled}
             max={roundTime(bar.duration - bar[side === 'in' ? 'out' : 'in'].duration)}
             onChange={(v) => edit((b) => fitFades({ ...b, [side]: { ...b[side], duration: v } }), side)} />
           <input className="field" disabled={disabled} aria-label={words[`${side}Hint`]} placeholder={words[`${side}Hint`]} value={bar[side].instruction}
@@ -91,7 +86,6 @@ function BarForm({ bar, disabled }: { bar: Bar; disabled: boolean }) {
       ))}
       <h3>{bar.type === 'instruction' ? words.toRange : words.toBar}</h3>
       <Instructions owner={bar} instructions={bar.instructions} history={bar.history} disabled={disabled} />
-      {!disabled && <button className="remove" onClick={() => editor.removeBars([bar.id])}>{words.remove}</button>}
     </>
   );
 }
@@ -99,14 +93,13 @@ function BarForm({ bar, disabled }: { bar: Bar; disabled: boolean }) {
 interface NumberProps {
   label: string;
   value: number;
-  old?: number | undefined;
   max?: number;
   disabled: boolean;
   onChange: (value: number) => void;
 }
 
 /** Type a number, press the arrow keys, or drag the label sideways. */
-function NumberField({ label, value, old, max = Infinity, disabled, onChange }: NumberProps) {
+function NumberField({ label, value, max = Infinity, disabled, onChange }: NumberProps) {
   const { words } = useApp();
   const [typed, setTyped] = useState<string | null>(null);
   const drag = useRef<{ x: number; value: number } | null>(null);
@@ -135,7 +128,7 @@ function NumberField({ label, value, old, max = Infinity, disabled, onChange }: 
           set(next);
         }}
         onLostPointerCapture={() => (drag.current = null)}>
-        <span>{label}</span>{old !== undefined && <del>{old.toFixed(2)}</del>}
+        <span>{label}</span>
       </div>
       <input className="field" inputMode="decimal" aria-label={label} disabled={disabled} value={typed ?? value.toFixed(2)}
         onFocus={(e) => e.target.select()} onChange={(e) => setTyped(e.target.value)} onBlur={finish}
@@ -184,7 +177,6 @@ function Instructions({ owner, instructions, history, disabled }: InstructionsPr
 
   return (
     <>
-      {!owner && <p className="note">{words.allNote}</p>}
       {instructions.map((item) => (
         <div className="item" key={item.id}>
           <Icon name="instruction" />
@@ -198,7 +190,7 @@ function Instructions({ owner, instructions, history, disabled }: InstructionsPr
         </div>
       ))}
       {!disabled && (
-        <textarea ref={input} className="field" rows={1} placeholder={owner ? words.write : words.writeAll} aria-label={owner ? words.write : words.writeAll} value={text}
+        <textarea ref={input} className="field" rows={1} placeholder={owner ? words.write : undefined} aria-label={owner ? words.write : words.tabAll} value={text}
           onChange={(e) => setText(e.target.value)} onBlur={add}
           onKeyDown={(e) => {
             // Enter also ends Japanese conversion; that one must not submit.

@@ -2,7 +2,7 @@ import type { Bar } from './schema.ts';
 import { endOf } from './timeline.ts';
 
 /** Space between two lanes, and the thinnest a bar may get, in pixels. */
-export const LANE_GAP = 8;
+export const LANE_GAP = 3;
 export const MIN_BAR_HEIGHT = 41;
 
 export const laneCount = (bars: Bar[]): number => bars.reduce((max, bar) => Math.max(max, bar.lane + 1), 0);
@@ -46,6 +46,15 @@ export function zoomAt(zoom: Zoom, factor: number, pointer: number, min: number,
   return { scale, scroll: Math.max(0, time * scale - pointer) };
 }
 
-const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
-/** The smallest round interval that leaves room for its label. */
-export const rulerStep = (scale: number, room = 64): number => STEPS.find((step) => step * scale >= room) ?? 1800;
+/** Thin and thick line intervals in seconds. Every thick line falls on a thin one. */
+const GRIDS: [number, number][] = [
+  [0.1, 1], [0.2, 1], [0.5, 5], [1, 5], [2, 10], [5, 30], [10, 60], [30, 120], [60, 300], [120, 600], [300, 1800], [600, 3600],
+];
+export const MAX_LINES = 24;
+
+/** The finest grid that puts no more than MAX_LINES lines on a screen `width` pixels wide. */
+export function gridFor(scale: number, width: number): { thin: number; thick: number } {
+  const seconds = width / scale;
+  const [thin, thick] = GRIDS.find(([step]) => seconds / step <= MAX_LINES) ?? [3600, 21600];
+  return { thin, thick };
+}

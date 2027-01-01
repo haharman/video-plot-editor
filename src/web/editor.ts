@@ -13,6 +13,8 @@ export interface EditorState {
   base: Plot | null;
   /** A past version being looked at. null: the draft. */
   viewing: Plot | null;
+  /** The version that just arrived and the one before it, until the human closes the list of changes. */
+  report: { before: Plot | null; after: Plot } | null;
   selection: string[];
   canUndo: boolean;
   canRedo: boolean;
@@ -29,7 +31,7 @@ const MERGE_WINDOW = 1000;
 /** Holds the draft, saves it, and folds in what happens elsewhere. */
 export class Editor {
   state: EditorState = {
-    ready: false, draft: EMPTY, pending: null, pendingPlot: null, base: null, viewing: null,
+    ready: false, draft: EMPTY, pending: null, pendingPlot: null, base: null, viewing: null, report: null,
     selection: [], canUndo: false, canRedo: false, error: null,
   };
   readonly backend: Backend;
@@ -140,6 +142,20 @@ export class Editor {
     }
   }
 
+  closeReport = (): void => this.set({ report: null });
+
+  /** Opens the list of changes for the newest video again. */
+  openReport = async (): Promise<void> => {
+    const { base, draft } = this.state;
+    if (!base) return;
+    const earlier = draft.renders.map((render) => render.version).filter((version) => version < base.version);
+    try {
+      this.set({ report: { before: earlier.length ? await this.backend.version(Math.max(...earlier)) : null, after: base } });
+    } catch (error) {
+      this.set({ error: (error as Error).message });
+    }
+  };
+
   handOff = (): Promise<void> => this.act(() => this.backend.handOff(this.revision));
   recall = (): Promise<void> => this.act(() => this.backend.recall());
 
@@ -208,7 +224,9 @@ export class Editor {
       newest === 0 ? null : this.state.base?.version === newest ? this.state.base : this.backend.version(newest),
       remote.pending === null ? null : this.backend.version(remote.pending),
     ]);
-    this.set({ ready: true, pending: remote.pending, base, pendingPlot, error: null });
+    const before = this.state.base;
+    const arrived = this.state.ready && base !== null && base.version > (before?.version ?? 0);
+    this.set({ ready: true, pending: remote.pending, base, pendingPlot, error: null, ...(arrived && { report: { before, after: base } }) });
   }
 
   private set(change: Partial<EditorState>): void {

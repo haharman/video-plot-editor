@@ -1,15 +1,20 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PlotDiff } from '../core/diff.ts';
-import type { Bar, Plot } from '../core/schema.ts';
+import { roundTime, type Bar, type BarType, type Plot } from '../core/schema.ts';
 import { endOf, moveBars, overlappingSubtitles, POINT_SPAN, resizeBar, settleLanes, totalDuration } from '../core/timeline.ts';
-import { LANE_GAP, laneCount, laneHeight, rulerStep, snapDelta, snapTargets, zoomAt } from '../core/view.ts';
+import { gridFor, LANE_GAP, laneCount, laneHeight, MIN_BAR_HEIGHT, snapDelta, snapTargets, zoomAt } from '../core/view.ts';
 import { barLabel, useApp, useEditorState } from './context.ts';
 import { Icon } from './icons.tsx';
 
-const RULER = 36;
-const PAD = 14;
+const RULER = 24;
+const PAD = 10;
 const MAX_SCALE = 400;
 const SNAP_PIXELS = 8;
+const HOLD_MS = 2000;
+/** Room for the horizontal scrollbar. */
+const SCROLLBAR = 12;
+const MIN_LANE = MIN_BAR_HEIGHT + LANE_GAP;
+export const TYPES: BarType[] = ['video', 'subtitle', 'instruction'];
 
 type Grip = 'move' | 'start' | 'end' | 'in' | 'out';
 interface Drag {
@@ -32,14 +37,24 @@ interface Marquee {
   y1: number;
 }
 
+/** An empty spot that was clicked, waiting for the kind of bar to put there. */
+interface Spot {
+  start: number;
+  lane: number;
+  left: number;
+  top: number;
+}
+
 interface Props {
   plot: Plot;
   diff: PlotDiff | null;
-  onCreate: (start: number, lane: number) => void;
+  /** Height in pixels when the page scrolls; 'auto' follows the lanes, null fills the space that is left. */
+  height: number | 'auto' | null;
+  onCreate: (type: BarType, start: number, lane: number) => void;
   onSelectBar: () => void;
 }
 
-export function Timeline({ plot, diff, onCreate, onSelectBar }: Props) {
+export function Timeline({ plot, diff, height, onCreate, onSelectBar }: Props) {
   const { editor, player, words } = useApp();
   const { selection, viewing } = useEditorState();
   const scroller = useRef<HTMLDivElement>(null);
@@ -50,6 +65,12 @@ export function Timeline({ plot, diff, onCreate, onSelectBar }: Props) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [marquee, setMarquee] = useState<Marquee | null>(null);
   const live = useRef<Drag | null>(null);
+  const [spot, setSpot] = useState<Spot | null>(null);
+  const dismissed = useRef(false);
+  const [holding, setHolding] = useState<string | null>(null);
+  const hold = useRef<{ timer: number; x: number; y: number } | null>(null);
+  /** Which screenful is showing, so that only the lines near it are drawn. */
+  const [screen, setScreen] = useState(0);
 
   const bars = plot.bars;
   const total = totalDuration(bars);
@@ -63,6 +84,7 @@ export function Timeline({ plot, diff, onCreate, onSelectBar }: Props) {
   useLayoutEffect(() => {
     const element = scroller.current;
     if (!element) return;
+    setSize({ width: element.clientWidth, height: element.clientHeight });
     const observer = new ResizeObserver(() => setSize({ width: element.clientWidth, height: element.clientHeight }));
     observer.observe(element);
     return () => observer.disconnect();
@@ -80,19 +102,26 @@ export function Timeline({ plot, diff, onCreate, onSelectBar }: Props) {
     const element = scroller.current;
     if (!element) return;
     const onWheel = (e: WheelEvent) => {
-      const amount = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      const unit = e.deltaMode === 1 ? 30 : 1;
+      const amount = (Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * unit;
       // A pinch on a trackpad arrives as a wheel event with ctrlKey set.
-      if (e.ctrlKey || e.shiftKey) {
+      if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
-        const unit = e.deltaMode === 1 ? 30 : 1;
-        const factor = Math.exp(-Math.max(-150, Math.min(150, amount * unit)) * (e.ctrlKey && Math.abs(amount) < 50 ? 0.01 : 0.002));
+        const factor = Math.exp(-Math.max(-150, Math.min(150, amount)) * (Math.abs(amount) < 50 ? 0.01 : 0.002));
         const pointer = e.clientX - element.getBoundingClientRect().left - PAD;
         const next = zoomAt({ scale: zoomState.current.px, scroll: scrollTo.current ?? element.scrollLeft }, factor, pointer, zoomState.current.fit / 2, MAX_SCALE);
         zoomState.current.px = next.scale;
         scrollTo.current = next.scroll;
         setScale(next.scale);
-      } else if (e.deltaX === 0 && element.scrollHeight <= element.clientHeight) {
-        element.scrollLeft += e.deltaY;
+      } else if (e.shiftKey) {
+        e.preventDefault();
+        element.scrollLeft += amount;
+      } else if (element.scrollHeight <= element.clientHeight) {
+        e.preventDefault();
+      } else if (e.deltaX !== 0) {
+        // Without Shift only the vertical part of a trackpad swipe counts.
+        e.preventDefault();
+        element.scrollTop += e.deltaY * unit;
       }
     };
     element.addEventListener('wheel', onWheel, { passive: false });
@@ -117,8 +146,36 @@ export function Timeline({ plot, diff, onCreate, onSelectBar }: Props) {
     [diff],
   );
   const overlapping = useMemo(() => overlappingSubtitles(bars), [bars]);
-  const step = rulerStep(px);
-  const marks = Array.from({ length: Math.floor((width - PAD) / (step * px)) + 1 }, (_, i) => i * step);
+  const { thin, thick } = gridFor(px, Math.max(1, size.width));
+  const perScreen = size.width / px / thin;
+  const firstLine = Math.max(0, Math.floor((screen - 1) * perScreen));
+  const lastLine = Math.min((width - PAD) / px / thin, (screen + 2) * perScreen);
+  const lines = Array.from({ length: Math.max(0, Math.floor(lastLine) - firstLine + 1) }, (_, i) => {
+    const t = (firstLine + i) * thin;
+    const turns = t / thick;
+    return { t, x: PAD + t * px, thick: Math.abs(turns - Math.round(turns)) < 1e-6 };
+  });
+  const labelsAll = thin * px >= 28;
+  useEffect(() => () => clearTimeout(hold.current?.timer), []);
+  useEffect(() => {
+    if (!spot) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key !== 'Escape' : e.target instanceof Element && e.target.closest('.add-menu')) return;
+      if (e.type === 'pointerdown') {
+        dismissed.current = true;
+        addEventListener('pointerup', () => setTimeout(() => (dismissed.current = false)), { once: true });
+      }
+      setSpot(null);
+    };
+    addEventListener('pointerdown', close, true);
+    addEventListener('keydown', close);
+    addEventListener('wheel', close, { passive: true });
+    return () => {
+      removeEventListener('pointerdown', close, true);
+      removeEventListener('keydown', close);
+      removeEventListener('wheel', close);
+    };
+  }, [spot]);
 
   const local = (e: React.PointerEvent | React.MouseEvent) => {
     const box = scroller.current!.getBoundingClientRect();
@@ -137,13 +194,29 @@ export function Timeline({ plot, diff, onCreate, onSelectBar }: Props) {
     const grip = ((e.target as HTMLElement).closest<HTMLElement>('[data-grip]')?.dataset.grip ?? 'move') as Grip;
     const ids = kept && grip === 'move' ? selection : [bar.id];
     if (!kept) editor.select([bar.id]);
-    if (viewing || bar.locked) return;
+    if (viewing) return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    if (bar.locked) {
+      setHolding(bar.id);
+      const timer = window.setTimeout(() => {
+        stopHold();
+        editor.setLocked([bar.id], false);
+      }, HOLD_MS);
+      hold.current = { timer, x: e.clientX, y: e.clientY };
+      return;
+    }
     const movable = ids.filter((id) => !bars.find((b) => b.id === id)?.locked);
     live.current = { grip, bar, ids: movable, origin: bars, ...local(e), lanes: laneCount(bars), key: `drag:${Date.now()}`, moved: false, narrow: kept && selection.length > 1 };
   }
 
+  function stopHold() {
+    clearTimeout(hold.current?.timer);
+    hold.current = null;
+    setHolding(null);
+  }
+
   function moveDrag(e: React.PointerEvent) {
+    if (hold.current && Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > 8) stopHold();
     const d = live.current;
     if (!d || !e.buttons || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
     const at = local(e);
@@ -183,6 +256,7 @@ export function Timeline({ plot, diff, onCreate, onSelectBar }: Props) {
   }
 
   function endDrag() {
+    if (hold.current) stopHold();
     const d = live.current;
     live.current = null;
     setDrag(null);
@@ -212,6 +286,18 @@ export function Timeline({ plot, diff, onCreate, onSelectBar }: Props) {
     const dragged = Math.hypot(marquee.x1 - marquee.x0, marquee.y1 - marquee.y0) > 4;
     editor.select(dragged ? bars.filter((b) => b.start < right && endOf(b) >= left && b.lane < bottom && b.lane + 1 > top).map((b) => b.id) : []);
     setMarquee(null);
+    // The click that closes the menu must not open it again.
+    if (dragged || viewing || dismissed.current || marquee.y0 < 0) return;
+    const raw = Math.max(0, marquee.x0 / px);
+    const snapped = raw + snapDelta([raw], 0, snapTargets(bars, new Set(), [player.time]), SNAP_PIXELS / px);
+    const start = snapped === raw ? Math.round(raw * 10) / 10 : roundTime(snapped);
+    const element = scroller.current!;
+    setSpot({
+      start,
+      lane: Math.min(lanes, Math.floor(marquee.y0 / lane)),
+      left: marquee.x0 + PAD - element.scrollLeft,
+      top: marquee.y0 + RULER - element.scrollTop,
+    });
   }
 
   const classes = (bar: Bar) =>
@@ -220,6 +306,7 @@ export function Timeline({ plot, diff, onCreate, onSelectBar }: Props) {
       !viewing && (changed.has(bar.id) || bar.instructions.length > 0) && 'changed',
       bar.locked && 'locked',
       selection.includes(bar.id) && 'selected',
+      holding === bar.id && 'holding',
       drag?.moved && drag.ids.includes(bar.id) && 'dragging',
     ].filter(Boolean).join(' ');
   const handlers = (bar: Bar) => ({
@@ -227,14 +314,15 @@ export function Timeline({ plot, diff, onCreate, onSelectBar }: Props) {
     onPointerMove: moveDrag,
     onPointerUp: endDrag,
     onLostPointerCapture: endDrag,
-    onDoubleClick: (e: React.MouseEvent) => e.stopPropagation(),
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
     onFocus: (e: React.FocusEvent) => { if (e.target.matches(':focus-visible') && !selection.includes(bar.id)) editor.select([bar.id]); },
   });
   const points = bars.filter((bar) => bar.duration === 0);
 
   return (
     <section className="tl" aria-label={words.timeline}>
-      <div className="scroller" ref={scroller} style={{ overflowX: scale === null ? 'hidden' : 'auto' }}>
+      <div className={typeof height === 'number' ? 'scroller sized' : 'scroller'} ref={scroller} style={{ overflowX: scale === null ? 'hidden' : 'auto', height: height === 'auto' ? RULER + MIN_LANE * Math.max(3, lanes + 1) + SCROLLBAR : height ?? undefined }}
+        onScroll={(e) => setScreen(Math.floor(e.currentTarget.scrollLeft / Math.max(1, size.width)))}>
         <div className="canvas" style={{ width, height: RULER + lane * (lanes + 1) }}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
@@ -247,12 +335,9 @@ export function Timeline({ plot, diff, onCreate, onSelectBar }: Props) {
             const { x, y } = local(e);
             setMarquee({ ...marquee, x1: x, y1: y });
           }}
-          onPointerUp={endMarquee}
-          onDoubleClick={(e) => {
-            const { x, y } = local(e);
-            if (!viewing && y > 0) onCreate(Math.max(0, x / px), Math.min(lanes, Math.floor(y / lane)));
-          }}>
-          <div className="ruler" onDoubleClick={(e) => e.stopPropagation()}
+          onPointerUp={endMarquee}>
+          {lines.map((line) => <i key={line.t} className={line.thick ? 'line thick' : 'line'} style={{ left: line.x }} />)}
+          <div className="ruler"
             onPointerDown={(e) => {
               if (e.button !== 0) return;
               e.stopPropagation();
@@ -260,10 +345,10 @@ export function Timeline({ plot, diff, onCreate, onSelectBar }: Props) {
               seek(e);
             }}
             onPointerMove={(e) => { if (e.buttons && e.currentTarget.hasPointerCapture(e.pointerId)) seek(e); }}>
-            {marks.map((t) => <span key={t} style={{ left: PAD + t * px }}>{Number(t.toFixed(1))}</span>)}
+            {lines.filter((line) => line.thick || labelsAll).map(({ t, x, thick: major }) => <span key={t} className={major ? 'major' : ''} style={{ left: x }}>{Number(t.toFixed(1))}</span>)}
             {points.map((bar) => (
               <div key={bar.id} className={`pin-head ${classes(bar)}`} style={{ left: PAD + bar.start * px }} {...handlers(bar)}>
-                <span><Icon name={bar.locked ? 'lock' : bar.type} /></span>
+                <span><Icon name={bar.locked ? 'lock' : bar.type} size={11} /></span>
               </div>
             ))}
           </div>
@@ -275,16 +360,16 @@ export function Timeline({ plot, diff, onCreate, onSelectBar }: Props) {
           {bars.filter((bar) => bar.duration > 0).map((bar) => {
             const w = bar.duration * px - 2;
             return (
-              <button key={bar.id} className={`bar ${classes(bar)}`} {...handlers(bar)} title={overlapping.has(bar.id) ? words.overlap : undefined}
-                style={{ left: PAD + bar.start * px, width: Math.max(4, w), top: RULER + bar.lane * lane + LANE_GAP / 2, height: lane - LANE_GAP }}>
+              <button key={bar.id} className={`bar ${classes(bar)}`} {...handlers(bar)} title={overlapping.has(bar.id) ? words.overlap : bar.locked ? words.holdToUnlock : undefined}
+                style={{ left: PAD + bar.start * px, width: Math.max(4, w), top: RULER + bar.lane * lane + LANE_GAP / 2, height: lane - LANE_GAP, ...(w < 30 && { paddingInline: Math.max(0, (w - 12) / 2) }) }}>
                 {bar.in.duration > 0 && <i className="fin" style={{ width: bar.in.duration * px }} />}
                 {bar.out.duration > 0 && <i className="fout" style={{ width: bar.out.duration * px }} />}
                 <span className="label" style={{ paddingLeft: Math.min(bar.in.duration * px * 0.6, w / 3) }}>
-                  <Icon name={bar.type} />
-                  <b>{barLabel(bar, words)}</b>
+                  <Icon name={bar.type} size={12} />
+                  <span>{barLabel(bar, words)}</span>
                   {overlapping.has(bar.id) && <Icon name="warning" />}
-                  {bar.locked && <Icon name="lock" />}
                 </span>
+                {bar.locked && <span className="locked-mark"><Icon name="lock" size={11} /></span>}
                 {!viewing && !bar.locked && (
                   <>
                     <i className="grip start" data-grip="start" />
@@ -301,12 +386,22 @@ export function Timeline({ plot, diff, onCreate, onSelectBar }: Props) {
             );
           })}
           {bars.length === 0 && !viewing && <p className="empty">{words.empty}</p>}
+          {spot && <div className="ghost" style={{ left: PAD + spot.start * px, width: 2 * px, top: RULER + spot.lane * lane + LANE_GAP / 2, height: lane - LANE_GAP }} />}
           {marquee && (
             <div className="marquee" style={{ left: PAD + Math.min(marquee.x0, marquee.x1), top: RULER + Math.min(marquee.y0, marquee.y1), width: Math.abs(marquee.x1 - marquee.x0), height: Math.abs(marquee.y1 - marquee.y0) }} />
           )}
           <div className="playhead" ref={head}><i /></div>
         </div>
       </div>
+      {spot && (
+        <div className="add-menu" role="menu" style={{ left: `clamp(8px, ${spot.left}px, calc(100% - 200px))`, top: `min(${spot.top + 8}px, calc(100% - 36px))` }}>
+          {TYPES.map((type) => (
+            <button key={type} role="menuitem" aria-label={words.add[type]} onClick={() => { setSpot(null); onCreate(type, spot.start, spot.lane); }}>
+              <Icon name={type} size={16} />{words.type[type]}
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

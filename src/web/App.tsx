@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { diffPlots } from '../core/diff.ts';
 import type { BarType } from '../core/schema.ts';
 import { moveBars, POINT_SPAN, sameScene, settleLanes, totalDuration } from '../core/timeline.ts';
 import { AppContext, useApp, useEditorState } from './context.ts';
+import { Deck } from './Deck.tsx';
 import type { Editor } from './editor.ts';
 import { Header } from './Header.tsx';
 import { WORDS } from './i18n.ts';
 import { Inspector } from './Inspector.tsx';
 import { RATES, type Player } from './player.ts';
 import { Preview } from './Preview.tsx';
+import { Report } from './Report.tsx';
 import { textOn, useSettings, type Settings } from './settings.ts';
 import { Timeline } from './Timeline.tsx';
 
@@ -25,6 +27,14 @@ export function App({ editor, player }: { editor: Editor; player: Player }) {
   );
 }
 
+/** Narrow is the normal layout: one column, and the page scrolls. Keep the width in step with styles.css. */
+const WIDE = matchMedia('(min-width: 1000px)');
+const onWide = (listener: () => void) => {
+  WIDE.addEventListener('change', listener);
+  return () => WIDE.removeEventListener('change', listener);
+};
+const HEADER = 32;
+
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && target.matches('input, textarea, select');
 
 function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (change: Partial<Settings>) => void }) {
@@ -32,8 +42,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
   const { ready, draft, viewing, base, error } = useEditorState();
   const [output, setOutput] = useState(false);
   const [tab, setTab] = useState<'bar' | 'all'>('bar');
-  const lastType = useRef<BarType>('video');
-  const root = useRef<HTMLDivElement>(null);
+  const wide = useSyncExternalStore(onWide, () => WIDE.matches);
 
   const plot = viewing ?? draft;
   const videoPlot = viewing ?? base;
@@ -54,9 +63,8 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
   }
 
   function create(type: BarType, start: number, lane: number) {
-    lastType.current = type;
     setTab('bar');
-    editor.addBar(type, Math.round(start * 10) / 10, lane, words.newName[type]);
+    editor.addBar(type, start, lane, words.newName[type]);
   }
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
@@ -72,7 +80,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
     if (control && e.key.toLowerCase() === 'y') return act(editor.redo);
     if (control && e.key.toLowerCase() === 'a') return act(() => editor.select(plot.bars.map((bar) => bar.id)));
     if (control || e.altKey) return;
-    const onControl = e.target instanceof HTMLElement && e.target.closest('header, .input, .split') !== null;
+    const onControl = e.target instanceof HTMLElement && e.target.closest('header, .deck, .input, .split, .add-menu, .report') !== null;
     switch (e.key) {
       case ' ':
         // A focused button keeps its own Space.
@@ -128,54 +136,78 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
   const style = {
     '--change': settings.changeColor, '--on-change': textOn(settings.changeColor),
     '--lock': settings.lockColor, '--on-lock': textOn(settings.lockColor),
-    '--top': settings.top,
-    '--left': settings.left === null ? `clamp(40vw, (100vh - 44px) * ${settings.top * plot.width / plot.height}, 72vw)` : `${settings.left * 100}vw`,
+    '--ratio': plot.width / plot.height, '--top': settings.top,
+    '--left': settings.left === null ? 'clamp(40vw, (100vh - 32px) * var(--top) * var(--ratio), 72vw)' : `${settings.left * 100}vw`,
+    '--preview': settings.preview === null ? '45vh' : `${settings.preview}px`,
   } as React.CSSProperties;
 
   return (
-    <div className="app" style={style} ref={root}>
-      <Header settings={settings} onSettings={onSettings} output={showsOutput} outputVersion={render?.version ?? null} onOutput={setOutput}
-        onView={(version) => void view(version)} onAdd={(type) => create(type, player.time, 0)}
+    <div className="app" style={style}>
+      <Header settings={settings} onSettings={onSettings} onView={(version) => void view(version)}
         onRestore={() => { if (viewing) void view(null).then(() => editor.import(viewing)); }} />
       <Preview plot={plot} output={showsOutput && videoPlot ? { video: editor.backend.mediaUrl(render.video), plot: videoPlot } : null} />
-      <Split axis="left" label={words.splitColumn} root={root} value={settings.left ?? Math.min(0.72, Math.max(0.4, ((innerHeight - 44) * settings.top * plot.width) / plot.height / innerWidth))}
-        onChange={(left) => onSettings({ left })} />
+      {wide ? (
+        <Split name="top" label={words.splitRow} onReset={() => onSettings({ top: 0.58 })}
+          onMove={(e) => onSettings({ top: clamp((e.clientY - HEADER) / (innerHeight - HEADER), 0.2, 0.85) })}
+          onNudge={(by) => onSettings({ top: clamp(settings.top + by / innerHeight, 0.2, 0.85) })} />
+      ) : (
+        <Split name="preview" label={words.splitRow} onReset={() => onSettings({ preview: null })}
+          onMove={(e) => onSettings({ preview: clamp(e.clientY - above(e.currentTarget).top, 80, innerWidth / (plot.width / plot.height)) })}
+          onNudge={(by, split) => onSettings({ preview: clamp(above(split).height + by, 80, innerWidth / (plot.width / plot.height)) })} />
+      )}
+      <Deck onAdd={(type) => create(type, Math.round(player.time * 10) / 10, 0)} />
+      <Timeline plot={plot} diff={diff} height={wide ? null : settings.timeline ?? 'auto'} onCreate={create} onSelectBar={() => setTab('bar')} />
+      {wide ? (
+        <Split name="left" label={words.splitColumn} onReset={() => onSettings({ left: null })}
+          onMove={(e) => onSettings({ left: clamp(e.clientX / innerWidth, 0.2, 0.8) })}
+          onNudge={(by, split) => onSettings({ left: clamp((split.getBoundingClientRect().left + by) / innerWidth, 0.2, 0.8) })} />
+      ) : (
+        <Split name="timeline" label={words.splitTimeline} onReset={() => onSettings({ timeline: null })}
+          onMove={(e) => onSettings({ timeline: clamp(e.clientY - above(e.currentTarget).top, 140, 2000) })}
+          onNudge={(by, split) => onSettings({ timeline: clamp(above(split).height + by, 140, 2000) })} />
+      )}
       <Inspector tab={tab} onTab={setTab} />
-      <Split axis="top" label={words.splitRow} root={root} value={settings.top} onChange={(top) => onSettings({ top })} />
-      <Timeline plot={plot} diff={diff} onCreate={(start, lane) => create(lastType.current, start, lane)} onSelectBar={() => setTab('bar')} />
+      <Report onShow={(bar) => {
+        editor.closeReport();
+        if (!bar) return setTab('all');
+        void (viewing ? view(null) : Promise.resolve()).then(() => {
+          const current = editor.state.draft.bars.find((item) => item.id === bar.id);
+          if (!current) return;
+          editor.select([bar.id]);
+          setTab('bar');
+          player.seek(current.start);
+        });
+      }} />
     </div>
   );
 }
 
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const above = (split: Element) => split.previousElementSibling!.getBoundingClientRect();
+
 interface SplitProps {
-  axis: 'top' | 'left';
+  name: 'top' | 'left' | 'preview' | 'timeline';
   label: string;
-  root: React.RefObject<HTMLDivElement | null>;
-  value: number;
-  onChange: (value: number) => void;
+  onMove: (e: React.PointerEvent<HTMLDivElement>) => void;
+  onNudge: (pixels: number, split: HTMLDivElement) => void;
+  onReset: () => void;
 }
 
-function Split({ axis, label, root, value, onChange }: SplitProps) {
-  const set = (next: number) => onChange(Math.min(0.85, Math.max(0.2, next)));
+/** A border to drag. Arrow keys move it too, and a double click puts it back. */
+function Split({ name, label, onMove, onNudge, onReset }: SplitProps) {
+  const [back, forward] = name === 'left' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
   return (
-    <div className={`split ${axis}`} role="separator" tabIndex={0} aria-label={label} aria-orientation={axis === 'top' ? 'horizontal' : 'vertical'}
-      aria-valuemin={20} aria-valuemax={85} aria-valuenow={Math.round(value * 100)}
+    <div className={`split ${name}`} role="separator" tabIndex={0} aria-label={label} aria-orientation={name === 'left' ? 'vertical' : 'horizontal'}
+      onDoubleClick={onReset}
       onPointerDown={(e) => {
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
       }}
-      onPointerMove={(e) => {
-        if (!e.buttons || !e.currentTarget.hasPointerCapture(e.pointerId) || !root.current) return;
-        const box = root.current.getBoundingClientRect();
-        const header = root.current.querySelector('header')?.offsetHeight ?? 0;
-        set(axis === 'left' ? (e.clientX - box.left) / box.width : (e.clientY - box.top - header) / (box.height - header));
-      }}
+      onPointerMove={(e) => { if (e.buttons && e.currentTarget.hasPointerCapture(e.pointerId)) onMove(e); }}
       onKeyDown={(e) => {
-        const back = axis === 'left' ? 'ArrowLeft' : 'ArrowUp';
-        const forward = axis === 'left' ? 'ArrowRight' : 'ArrowDown';
         if (e.key !== back && e.key !== forward) return;
         e.preventDefault();
-        set(value + (e.key === back ? -0.02 : 0.02));
+        onNudge(e.key === back ? -16 : 16, e.currentTarget);
       }} />
   );
 }

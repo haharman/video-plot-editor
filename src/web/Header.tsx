@@ -1,25 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { PlotSchema, type BarType } from '../core/schema.ts';
-import { useApp, useEditorState, usePlayer } from './context.ts';
+import { PlotSchema } from '../core/schema.ts';
+import { useApp, useEditorState } from './context.ts';
 import { Icon } from './icons.tsx';
-import { RATES } from './player.ts';
 import { SWATCHES, type Settings } from './settings.ts';
 
 const SHOWN_VERSIONS = 3;
-const TYPES: BarType[] = ['video', 'subtitle', 'instruction'];
 
 interface Props {
   settings: Settings;
   onSettings: (change: Partial<Settings>) => void;
-  output: boolean;
-  outputVersion: number | null;
-  onOutput: (output: boolean) => void;
   onView: (version: number | null) => void;
-  onAdd: (type: BarType) => void;
   onRestore: () => void;
 }
 
-export function Header({ settings, onSettings, output, outputVersion, onOutput, onView, onAdd, onRestore }: Props) {
+export function Header({ settings, onSettings, onView, onRestore }: Props) {
   const { editor, words } = useApp();
   const { draft, viewing, pending, canUndo, canRedo } = useEditorState();
   const finished = draft.renders.map((render) => render.version).sort((a, b) => a - b);
@@ -29,7 +23,7 @@ export function Header({ settings, onSettings, output, outputVersion, onOutput, 
     <header>
       <input className="title" aria-label={words.untitled} placeholder={words.untitled} value={draft.title} disabled={viewing !== null}
         onChange={(e) => editor.edit((plot) => ({ ...plot, title: e.target.value }), 'title')} />
-      <div className="seg">
+      <div className="seg versions">
         {older.length > 0 && (
           <select aria-label={words.older} className={viewing && older.includes(viewing.version) ? 'on' : ''}
             value={viewing && older.includes(viewing.version) ? viewing.version : ''} onChange={(e) => onView(Number(e.target.value))}>
@@ -44,24 +38,9 @@ export function Header({ settings, onSettings, output, outputVersion, onOutput, 
         ))}
         <button className={viewing ? '' : 'on'} aria-pressed={!viewing} onClick={() => onView(null)}>v{draft.version} {words.draft}</button>
       </div>
-      <Transport />
-      <div className="seg">
-        <button className={output ? '' : 'on'} aria-pressed={!output} onClick={() => onOutput(false)}>{words.mock}</button>
-        <button className={output ? 'on' : ''} aria-pressed={output} disabled={outputVersion === null}
-          title={outputVersion === null ? words.noVideo : undefined} onClick={() => onOutput(true)}>
-          {outputVersion === null ? words.noVideo : words.videoOf(outputVersion)}
-        </button>
-      </div>
-      <div className="tools">
-        {TYPES.map((type) => (
-          <button key={type} className="tool add" title={words.add[type]} aria-label={words.add[type]} disabled={viewing !== null} onClick={() => onAdd(type)}>
-            <Icon name="plus" size={11} /><Icon name={type} size={17} />
-          </button>
-        ))}
-      </div>
       <div className="tools end">
-        <button className="tool" title={words.undo} aria-label={words.undo} disabled={!canUndo || viewing !== null} onClick={editor.undo}><Icon name="undo" size={17} /></button>
-        <button className="tool" title={words.redo} aria-label={words.redo} disabled={!canRedo || viewing !== null} onClick={editor.redo}><Icon name="redo" size={17} /></button>
+        <button className="tool" title={words.undo} aria-label={words.undo} disabled={!canUndo || viewing !== null} onClick={editor.undo}><Icon name="undo" size={14} /></button>
+        <button className="tool" title={words.redo} aria-label={words.redo} disabled={!canRedo || viewing !== null} onClick={editor.redo}><Icon name="redo" size={14} /></button>
         <Menu settings={settings} onSettings={onSettings} />
       </div>
       {viewing ? (
@@ -75,29 +54,9 @@ export function Header({ settings, onSettings, output, outputVersion, onOutput, 
   );
 }
 
-function Transport() {
-  const { player, words } = useApp();
-  const playing = usePlayer((p) => p.playing);
-  const time = usePlayer((p) => p.time.toFixed(2));
-  const duration = usePlayer((p) => p.duration.toFixed(2));
-  const rate = usePlayer((p) => p.rate);
-  const at = RATES.indexOf(rate);
-  const label = playing ? words.pause : words.play;
-  return (
-    <div className="transport">
-      <button className="tool" aria-label={label} title={label} onClick={player.toggle}><Icon name={playing ? 'pause' : 'play'} size={18} /></button>
-      <b>{time}</b><span>/ {duration}</span>
-      <div className="rate" role="group" aria-label={words.speed}>
-        <button className="tool" aria-label={words.slower} disabled={at <= 0} onClick={() => player.setRate(RATES[at - 1] ?? rate)}><Icon name="minus" size={12} /></button>
-        <button className="value" title={words.speed} onClick={() => player.setRate(1)}>{{ 0.25: '1/4', 0.5: '1/2', 0.75: '3/4' }[rate] ?? rate}×</button>
-        <button className="tool" aria-label={words.faster} disabled={at >= RATES.length - 1} onClick={() => player.setRate(RATES[at + 1] ?? rate)}><Icon name="plus" size={12} /></button>
-      </div>
-    </div>
-  );
-}
-
 function Menu({ settings, onSettings }: Pick<Props, 'settings' | 'onSettings'>) {
   const { editor, words } = useApp();
+  const { base } = useEditorState();
   const [open, setOpen] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -145,9 +104,10 @@ function Menu({ settings, onSettings }: Pick<Props, 'settings' | 'onSettings'>) 
 
   return (
     <div className="menu" ref={root}>
-      <button className="tool" aria-label={words.menu} title={words.menu} aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="menu" size={17} /></button>
+      <button className="tool" aria-label={words.menu} title={words.menu} aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="menu" size={14} /></button>
       {open && (
         <div className="popover">
+          <button className="row" disabled={!base} onClick={() => { setOpen(false); void editor.openReport(); }}>{words.showChanges}</button>
           <button className="row" onClick={() => file.current?.click()}>{words.importJson}</button>
           <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} />
           {problem !== null && <p className="problem">{words.badFile}<br />{problem}</p>}

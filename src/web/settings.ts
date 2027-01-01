@@ -9,6 +9,9 @@ export interface Settings {
   top: number;
   /** Share of the width given to the preview; null fits it to the video. */
   left: number | null;
+  /** Heights in pixels on a narrow screen, where the page scrolls; null picks a fitting one. */
+  preview: number | null;
+  timeline: number | null;
 }
 
 const KEY = 'video-plot-editor';
@@ -18,6 +21,8 @@ const defaults = (): Settings => ({
   lockColor: '#f3e3c3',
   top: 0.58,
   left: null,
+  preview: null,
+  timeline: null,
 });
 
 export const SWATCHES = ['#8fc1ee', '#86ccaa', '#f2b35c', '#ff9a86', '#e6a5bf', '#f3e3c3'];
