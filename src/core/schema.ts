@@ -1,0 +1,121 @@
+import { z } from 'zod';
+
+/** Times are seconds, rounded to 0.01. Converting to frames is left to the renderer. */
+export const roundTime = (t: number): number => Math.round(t * 100) / 100;
+
+const time = z.number().nonnegative().transform(roundTime);
+const id = z.string().min(1);
+
+export const InstructionSchema = z.strictObject({
+  id,
+  text: z.string(),
+  /** Set when the AI could not carry the instruction out. It stays open. */
+  blocked: z.strictObject({ version: z.int().positive(), reason: z.string() }).optional(),
+});
+
+export const HistoryEntrySchema = z.strictObject({
+  id,
+  /** `instruction`: a request that was handled. `proposal`: an AI edit that lost to a human edit. */
+  kind: z.enum(['instruction', 'proposal']).default('instruction'),
+  text: z.string(),
+  response: z.string().default(''),
+  version: z.int().positive(),
+});
+
+export const FadeSchema = z.strictObject({
+  duration: time.default(0),
+  instruction: z.string().default(''),
+});
+
+export const BarSchema = z.strictObject({
+  id,
+  type: z.enum(['video', 'subtitle', 'instruction']),
+  name: z.string().default(''),
+  /** video: what the shot shows. subtitle: the words on screen. instruction: unused. */
+  text: z.string().default(''),
+  start: time,
+  /** 0 makes the bar a point in time. */
+  duration: time,
+  /** Only for arranging the editor. Carries no stacking order. */
+  lane: z.int().nonnegative().default(0),
+  /** The AI must not change a locked bar. */
+  locked: z.boolean().default(false),
+  in: FadeSchema.prefault({}),
+  out: FadeSchema.prefault({}),
+  instructions: z.array(InstructionSchema).default([]),
+  history: z.array(HistoryEntrySchema).default([]),
+});
+
+export const RenderSchema = z.strictObject({
+  version: z.int().positive(),
+  /** Path relative to the project folder. */
+  video: z.string().min(1),
+  note: z.string().default(''),
+});
+
+export const PlotSchema = z
+  .strictObject({
+    schemaVersion: z.literal(1).default(1),
+    title: z.string().default(''),
+    /** The version being drafted. Handing it to the AI fixes it. */
+    version: z.int().positive().default(1),
+    fps: z.number().positive().default(30),
+    width: z.int().positive().default(1920),
+    height: z.int().positive().default(1080),
+    bars: z.array(BarSchema).default([]),
+    instructions: z.array(InstructionSchema).default([]),
+    history: z.array(HistoryEntrySchema).default([]),
+    renders: z.array(RenderSchema).default([]),
+  })
+  .superRefine((plot, ctx) => {
+    const barIds = new Set<string>();
+    const instructionIds = new Set<string>();
+    const checkInstructions = (list: Instruction[], path: (string | number)[]) => {
+      list.forEach((item, i) => {
+        if (instructionIds.has(item.id)) {
+          ctx.addIssue({ code: 'custom', path: [...path, i, 'id'], message: `Duplicate instruction id "${item.id}"` });
+        }
+        instructionIds.add(item.id);
+      });
+    };
+    checkInstructions(plot.instructions, ['instructions']);
+    plot.bars.forEach((bar, i) => {
+      if (barIds.has(bar.id)) {
+        ctx.addIssue({ code: 'custom', path: ['bars', i, 'id'], message: `Duplicate bar id "${bar.id}"` });
+      }
+      barIds.add(bar.id);
+      if (roundTime(bar.in.duration + bar.out.duration) > bar.duration) {
+        ctx.addIssue({ code: 'custom', path: ['bars', i], message: `Bar "${bar.id}": in + out is longer than the bar` });
+      }
+      checkInstructions(bar.instructions, ['bars', i, 'instructions']);
+    });
+  });
+
+/** What the AI sends back with `plot done`. */
+export const ReportSchema = z.strictObject({
+  version: z.int().positive(),
+  video: z.string().min(1),
+  note: z.string().default(''),
+  responses: z
+    .array(z.strictObject({ id, status: z.enum(['done', 'blocked']), response: z.string().min(1) }))
+    .default([]),
+  /** The handed-over plot with the AI's own edits. Leave out when nothing was edited. */
+  plot: PlotSchema.optional(),
+});
+
+export type Instruction = z.infer<typeof InstructionSchema>;
+export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
+export type Fade = z.infer<typeof FadeSchema>;
+export type Bar = z.infer<typeof BarSchema>;
+export type BarType = Bar['type'];
+export type Render = z.infer<typeof RenderSchema>;
+export type Plot = z.infer<typeof PlotSchema>;
+export type Report = z.infer<typeof ReportSchema>;
+
+export function newId(prefix: 'b' | 'i', taken: Iterable<string> = []): string {
+  const used = new Set(taken);
+  for (;;) {
+    const candidate = `${prefix}_${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`;
+    if (!used.has(candidate)) return candidate;
+  }
+}

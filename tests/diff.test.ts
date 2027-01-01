@@ -1,0 +1,83 @@
+import { expect, test } from 'vitest';
+import { diffPlots, formatDiff, hasContentChanges } from '../src/core/diff.ts';
+import { moveBars, resizeBar } from '../src/core/timeline.ts';
+import { plot } from './helpers.ts';
+
+const v2 = () =>
+  plot({
+    version: 2,
+    bars: [
+      { id: 'a', type: 'video', name: 'Title', start: 0, duration: 2, locked: true },
+      { id: 'b', type: 'video', name: 'Gameplay', start: 2, duration: 4 },
+      { id: 'c', type: 'subtitle', text: 'Coins', start: 6, duration: 1 },
+      { id: 'd', type: 'video', name: 'Result', start: 6, duration: 3 },
+    ],
+  });
+
+test('reports one rippled drag as one shift', () => {
+  const base = v2();
+  const diff = diffPlots(base, { ...base, version: 3, bars: resizeBar(base.bars, 'b', 'end', 8, true) });
+  expect(diff.shifts).toEqual([{ ids: ['c', 'd'], delta: 2, from: 6 }]);
+  expect(diff.changed.map(({ bar, changes }) => [bar.id, changes])).toEqual([
+    ['b', [{ field: 'duration', before: 4, after: 6 }]],
+  ]);
+  expect(diff.unchanged).toBe(1);
+});
+
+test('a shifted bar still reports its other edits', () => {
+  const base = v2();
+  const bars = moveBars(base.bars, ['c', 'd'], 1).map((bar) => (bar.id === 'c' ? { ...bar, text: 'More coins' } : bar));
+  const diff = diffPlots(base, { ...base, version: 3, bars });
+  expect(diff.shifts).toHaveLength(1);
+  expect(diff.changed).toMatchObject([{ bar: { id: 'c' }, changes: [{ field: 'text' }] }]);
+});
+
+test('does not call a partial group "everything from here on"', () => {
+  const base = v2();
+  const diff = diffPlots(base, { ...base, version: 3, bars: moveBars(base.bars, ['a', 'd'], 1) });
+  expect(diff.shifts).toEqual([{ ids: ['a', 'd'], delta: 1 }]);
+});
+
+test('ignores lanes and locks, and lists instruction bars only as instructions', () => {
+  const base = v2();
+  const range = plot({
+    bars: [{ id: 'r', type: 'instruction', start: 4, duration: 4, instructions: [{ id: 'i3', text: 'Build up' }] }],
+  }).bars;
+  const bars = [...base.bars.map((bar) => ({ ...bar, lane: bar.lane + 1, locked: false })), ...range];
+  const diff = diffPlots(base, { ...base, version: 3, bars });
+  expect(hasContentChanges(diff)).toBe(false);
+  expect(diff.instructions).toMatchObject([{ scope: 'range', instruction: { id: 'i3' } }]);
+});
+
+test('formats a work order', () => {
+  const base = v2();
+  const target = plot({
+    ...base,
+    version: 3,
+    instructions: [{ id: 'i1', text: 'Faster overall' }],
+    bars: [
+      ...base.bars
+        .filter((bar) => bar.id !== 'd')
+        .map((bar) => (bar.id === 'b' ? { ...bar, instructions: [{ id: 'i2', text: 'Closer' }], out: { duration: 1, instruction: '' } } : bar)),
+      { id: 'r', type: 'instruction', start: 4, duration: 0, instructions: [{ id: 'i3', text: 'Sound here', blocked: { version: 2, reason: 'no audio' } }] },
+      { id: 'e', type: 'video', name: 'Outro', start: 9, duration: 2.5 },
+    ],
+  });
+  expect(formatDiff(diffPlots(base, target))).toBe(
+    `v2 -> v3
+
+Changes
+- b video "Gameplay": out.duration 0.0s -> 1.0s
+- e video "Outro": added (9.0s-11.5s)
+- d video "Result": removed (6.0s-9.0s)
+
+Instructions
+- i1 (whole video): Faster overall
+- i2 (b video "Gameplay"): Closer
+- i3 (4.0s): Sound here [blocked in v2: no audio]
+
+Unchanged: 2 bar(s)
+Locked (do not change): a`,
+  );
+  expect(formatDiff(diffPlots(null, target), 'ja')).toMatch(/^v3 （最初の版|^v3 \(最初の版/);
+});
