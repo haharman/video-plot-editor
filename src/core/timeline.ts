@@ -143,7 +143,8 @@ export function resizeBars(bars: Bar[], ids: Iterable<string>, id: string, edge:
 export function settleLanes(bars: Bar[], ids: Iterable<string>, minSpan = 0.01): Bar[] {
   const moving = new Set(ids);
   const placed = bars.filter((bar) => !moving.has(bar.id));
-  const spanEnd = (bar: Bar) => bar.start + Math.max(bar.duration, minSpan);
+  // Rounded, or a bar that ends at 6.5600000000000005 would overlap the next one at 6.56.
+  const spanEnd = (bar: Bar) => roundTime(bar.start + Math.max(bar.duration, minSpan));
   const collides = (a: Bar, b: Bar) => a.lane === b.lane && a.start < spanEnd(b) && b.start < spanEnd(a);
   for (const bar of bars.filter((b) => moving.has(b.id)).sort((a, b) => a.start - b.start)) {
     let candidate = bar;

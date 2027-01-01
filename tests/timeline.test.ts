@@ -77,6 +77,11 @@ describe('lanes', () => {
   });
 });
 
+test('bars that touch share a lane, whatever the sum of their decimals', () => {
+  const list = bars({ id: 'a', start: 5.16, duration: 1.4 }, { id: 'b', start: 6.56, duration: 1.88 }, { id: 'c', start: 8.44, duration: 0.94 });
+  expect(settleLanes(list, ['a', 'b', 'c']).map((bar) => bar.lane)).toEqual([0, 0, 0]);
+});
+
 describe('resizing several bars', () => {
   // a and b are picked; x lies between them, y and z after them.
   const list = () => bars(
