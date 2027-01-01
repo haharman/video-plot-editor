@@ -26,7 +26,7 @@ const ja = {
   } as Record<string, string>,
   ratio: '比率', freeRatio: '自由', noLimit: '指定なし',
   offLength: (min: number, max: number) => `指定の長さ（${min || ''}〜${max || ''}秒）から外れています`,
-  colors: { accent: 'アクセントの色', video: '映像の色', subtitle: '字幕の色', audio: '音の色', instruction: '指示の色' }, otherColor: '他の色', language: '言語', importJson: '読み込み…', exportJson: '書き出し',
+  colors: { video: '映像の色', subtitle: '字幕の色', audio: '音の色', instruction: '指示の色' }, otherColor: '他の色', language: '言語', importJson: '読み込み…', exportJson: '書き出し',
   badFile: 'このJSONは読み込めません', dismiss: '閉じる', shortcuts: '操作',
   keys: [
     ['Space', '再生・停止'], ['Tab', '仮画面と動画の切り替え'], ['← →', '選んだバーを0.1秒動かす'], [', .', '1コマ移動'], ['[ ]', '再生速度'],
@@ -63,7 +63,7 @@ const en: Words = {
   },
   ratio: 'Shape', freeRatio: 'Free', noLimit: 'Any',
   offLength: (min, max) => `Outside the required length (${min || 0} to ${max || 'any'} s)`,
-  colors: { accent: 'Accent colour', video: 'Video colour', subtitle: 'Subtitle colour', audio: 'Sound colour', instruction: 'Instruction colour' }, otherColor: 'Other colour', language: 'Language', importJson: 'Import…', exportJson: 'Export',
+  colors: { video: 'Video colour', subtitle: 'Subtitle colour', audio: 'Sound colour', instruction: 'Instruction colour' }, otherColor: 'Other colour', language: 'Language', importJson: 'Import…', exportJson: 'Export',
   badFile: 'This JSON cannot be imported', dismiss: 'Dismiss', shortcuts: 'Controls',
   keys: [
     ['Space', 'Play or pause'], ['Tab', 'Switch between preview and video'], ['← →', 'Nudge selected bars by 0.1 s'], [', .', 'Step one frame'], ['[ ]', 'Playback speed'],

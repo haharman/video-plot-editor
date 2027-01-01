@@ -3,7 +3,7 @@ import { PlotSchema } from '../core/schema.ts';
 import { POINT_SPAN, tidyLanes } from '../core/timeline.ts';
 import { useApp, useEditorState } from './context.ts';
 import { baseName, downloadName } from './filename.ts';
-import { swatches, type Colors, type Settings } from './settings.ts';
+import { BAR_COLORS, type Colors, type Settings } from './settings.ts';
 
 type Name = 'file' | 'edit' | 'view' | 'help';
 /** In order, with the key that opens each one together with Alt. */
@@ -123,7 +123,7 @@ export function Menus({ settings, onSettings }: Props) {
         {(Object.keys(words.colors) as (keyof Colors)[]).map((key) => (
           <div key={key} className="colors" role="group" aria-label={words.colors[key]}>
             <span>{words.colors[key]}</span>
-            {swatches(key).map((color) => (
+            {BAR_COLORS.map((color) => (
               <button key={color} className="swatch" style={{ background: color }} aria-label={color} aria-pressed={settings.colors[key] === color} onClick={() => paint(key, color)} />
             ))}
             <input type="color" aria-label={words.otherColor} title={words.otherColor} value={settings.colors[key]} onChange={(e) => paint(key, e.target.value)} />

@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { BarType } from '../core/schema.ts';
 
-/** The app's accent, and one colour for each kind of bar. */
-export type Colors = Record<'accent' | BarType, string>;
+/** One colour for each kind of bar. */
+export type Colors = Record<BarType, string>;
+
+/** The app itself stays neutral, so that only the bars are coloured. */
+const ACCENT = '#bebebe';
 
 export interface Settings {
   lang: 'ja' | 'en';
@@ -16,7 +19,7 @@ export interface Settings {
   timeline: number | null;
 }
 
-export const DEFAULT_COLORS: Colors = { accent: '#8fc1ee', video: '#4a78ad', subtitle: '#8460a8', audio: '#357a5a', instruction: '#96692a' };
+export const DEFAULT_COLORS: Colors = { video: '#4a78ad', subtitle: '#8460a8', audio: '#357a5a', instruction: '#96692a' };
 
 const KEY = 'video-plot-editor';
 const defaults = (): Settings => ({
@@ -28,10 +31,8 @@ const defaults = (): Settings => ({
   timeline: null,
 });
 
-const ACCENTS = ['#8fc1ee', '#86ccaa', '#f2b35c', '#ff9a86', '#e6a5bf', '#f3e3c3'];
 /** Middle tones, which leave room for the lighter and the darker shade. */
-const BAR_COLORS = ['#4a78ad', '#8460a8', '#357a5a', '#96692a', '#a34f4f', '#666666'];
-export const swatches = (name: keyof Colors): string[] => (name === 'accent' ? ACCENTS : BAR_COLORS);
+export const BAR_COLORS = ['#4a78ad', '#8460a8', '#357a5a', '#96692a', '#a34f4f', '#666666'];
 
 export function useSettings(): [Settings, (change: Partial<Settings>) => void] {
   const [settings, setSettings] = useState<Settings>(() => {
@@ -74,7 +75,7 @@ const SHADES: Record<string, (hex: string) => string> = { '': (hex) => hex, '-ch
 
 export function colorVars(colors: Colors): Record<string, string> {
   const vars: Record<string, string> = {};
-  for (const [name, color] of Object.entries(colors)) {
+  for (const [name, color] of Object.entries({ ...colors, accent: ACCENT })) {
     for (const [suffix, change] of Object.entries(SHADES)) {
       const shaded = change(color);
       vars[`--${name}${suffix}`] = shaded;
