@@ -103,10 +103,10 @@ export class Editor {
     this.edit((plot) => ({ ...plot, bars: plot.bars.map((bar) => (ids.includes(bar.id) ? { ...bar, locked } : bar)) }));
   }
 
-  addBar(type: BarType, start: number, lane: number, name: string): void {
+  addBar(type: BarType, start: number, lane: number, text: string): void {
     const id = newId('b', this.state.draft.bars.map((bar) => bar.id));
     const bar: Bar = {
-      id, type, start, lane, name: type === 'video' || type === 'audio' ? name : '', text: type === 'subtitle' ? name : '', duration: 2, locked: false,
+      id, type, start, lane, text, duration: 2, locked: false,
       in: { duration: 0, instruction: '' }, out: { duration: 0, instruction: '' }, instructions: [], history: [],
     };
     this.edit((plot) => ({ ...plot, bars: settleLanes([...plot.bars, bar], [id], POINT_SPAN) }));

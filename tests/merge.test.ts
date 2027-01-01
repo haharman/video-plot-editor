@@ -8,9 +8,9 @@ const handed = () =>
     version: 3,
     instructions: [{ id: 'i1', text: 'Faster' }],
     bars: [
-      { id: 'a', type: 'video', name: 'Title', start: 0, duration: 2, locked: true },
+      { id: 'a', type: 'video', text: 'Title', start: 0, duration: 2, locked: true },
       { id: 'b', type: 'subtitle', text: 'Long words', start: 2, duration: 2, instructions: [{ id: 'i2', text: 'Shorter' }] },
-      { id: 'c', type: 'video', name: 'End', start: 4, duration: 2 },
+      { id: 'c', type: 'video', text: 'End', start: 4, duration: 2 },
     ],
   });
 const edit = (source: Plot, id: string, change: object): Plot => ({
@@ -35,7 +35,7 @@ describe('checkReport', () => {
     ['another version', { version: 2 }, /v2/],
     ['a missing response', { responses: [{ id: 'i1', status: 'done', response: 'ok' }] }, /i2/],
     ['an unknown instruction', { responses: [{ id: 'zz', status: 'done', response: 'ok' }] }, /zz/],
-    ['a changed locked bar', { plot: edit(handed(), 'a', { name: 'Other' }) }, /locked/],
+    ['a changed locked bar', { plot: edit(handed(), 'a', { text: 'Other' }) }, /locked/],
     ['a deleted locked bar', { plot: { ...handed(), bars: handed().bars.slice(1) } }, /locked/],
   ])('rejects %s', (_, extra, message) => {
     expect(() => checkReport(handed(), report(extra))).toThrow(message);
@@ -86,12 +86,12 @@ describe('mergeResult', () => {
   });
 
   test('handles bars added and removed on both sides', () => {
-    const added = (name: string) => plot({ bars: [{ id: 'x', type: 'video', name, start: 8, duration: 1 }] }).bars[0]!;
+    const added = (name: string) => plot({ bars: [{ id: 'x', type: 'video', text: name, start: 8, duration: 1 }] }).bars[0]!;
     const base = draftOf(handed());
     const draft = { ...base, bars: [...base.bars.filter((bar) => bar.id !== 'b'), added('human')] };
     const ai = { ...handed(), bars: [...handed().bars.filter((bar) => bar.id !== 'c'), added('ai')] };
     const merged = mergeResult(handed(), draft, report({ plot: ai }));
-    expect(merged.bars.map((bar) => bar.name)).toEqual(['Title', 'human', 'ai']);
+    expect(merged.bars.map((bar) => bar.text)).toEqual(['Title', 'human', 'ai']);
     expect(new Set(merged.bars.map((bar) => bar.id)).size).toBe(3);
     expect(new Set(merged.bars.map((bar) => `${bar.lane}@${bar.start}`)).size).toBe(3);
   });

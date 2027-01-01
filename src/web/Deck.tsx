@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { BarType } from '../core/schema.ts';
 import { useApp, useEditorState, usePlayer } from './context.ts';
 import { Icon } from './icons.tsx';
@@ -11,17 +12,13 @@ export function Deck({ onAdd }: { onAdd: (type: BarType) => void }) {
   const playing = usePlayer((p) => p.playing);
   const time = usePlayer((p) => p.time.toFixed(2));
   const duration = usePlayer((p) => p.duration.toFixed(2));
-  const rate = usePlayer((p) => p.rate);
-  const at = RATES.indexOf(rate);
   const label = playing ? words.pause : words.play;
   return (
     <div className="deck">
-      <button className="tool" aria-label={label} title={label} onClick={player.toggle}><Icon name={playing ? 'pause' : 'play'} size={15} /></button>
       <div className="clock"><b>{time}</b> <span>/ {duration}</span></div>
-      <div className="rate" role="group" aria-label={words.speed}>
-        <button className="tool" aria-label={words.slower} disabled={at <= 0} onClick={() => player.setRate(RATES[at - 1] ?? rate)}><Icon name="minus" size={10} /></button>
-        <button className="value" title={words.speed} onClick={() => player.setRate(1)}>{{ 0.25: '1/4', 0.5: '1/2', 0.75: '3/4' }[rate] ?? rate}×</button>
-        <button className="tool" aria-label={words.faster} disabled={at >= RATES.length - 1} onClick={() => player.setRate(RATES[at + 1] ?? rate)}><Icon name="plus" size={10} /></button>
+      <div className="transport">
+        <button className="tool" aria-label={label} title={label} onClick={player.toggle}><Icon name={playing ? 'pause' : 'play'} size={15} /></button>
+        <Rate />
       </div>
       <div className="adds">
         {TYPES.map((type) => (
@@ -31,5 +28,38 @@ export function Deck({ onAdd }: { onAdd: (type: BarType) => void }) {
         ))}
       </div>
     </div>
+  );
+}
+
+const STEP_PIXELS = 16;
+
+/** Drag sideways to change the speed. A double click goes back to normal speed. */
+function Rate() {
+  const { player, words } = useApp();
+  const rate = usePlayer((p) => p.rate);
+  const drag = useRef<{ x: number; at: number } | null>(null);
+  const at = RATES.indexOf(rate);
+  const set = (next: number) => player.setRate(RATES[Math.min(RATES.length - 1, Math.max(0, next))]!);
+  const text = `${{ 0.25: '1/4', 0.5: '1/2', 0.75: '3/4' }[rate] ?? rate}×`;
+  return (
+    <div className="rate" role="slider" tabIndex={0} aria-label={words.speed} title={words.speedHint} aria-valuemin={RATES[0]} aria-valuemax={RATES.at(-1)} aria-valuenow={rate} aria-valuetext={text}
+      onMouseDown={(e) => e.preventDefault()}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { x: e.clientX, at };
+      }}
+      onPointerMove={(e) => {
+        if (drag.current && e.buttons) set(drag.current.at + Math.round((e.clientX - drag.current.x) / STEP_PIXELS));
+      }}
+      onLostPointerCapture={() => (drag.current = null)}
+      onDoubleClick={() => player.setRate(1)}
+      onKeyDown={(e) => {
+        const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        e.stopPropagation();
+        set(at + step);
+      }}>{text}</div>
   );
 }

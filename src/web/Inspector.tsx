@@ -52,20 +52,11 @@ function BarForm({ bar, disabled }: { bar: Bar; disabled: boolean }) {
   return (
     <>
       {bar.locked && !viewing && <p className="note">{words.lockedNote}</p>}
-      {bar.type === 'subtitle' && (
-        <label className="line-field"><span>{words.subtitle}</span>
-          <textarea className="field" rows={1} disabled={disabled} value={bar.text} onChange={(e) => edit((b) => ({ ...b, text: e.target.value }), 'text')} />
+      {bar.type !== 'instruction' && (
+        <label className="line-field"><span>{bar.type === 'subtitle' ? words.subtitle : words.content}</span>
+          <textarea className="field two" placeholder={bar.type === 'subtitle' ? undefined : bar.type === 'audio' ? words.audioMemo : words.memo} disabled={disabled} value={bar.text}
+            onChange={(e) => edit((b) => ({ ...b, text: e.target.value }), 'text')} />
         </label>
-      )}
-      {(bar.type === 'video' || bar.type === 'audio') && (
-        <>
-          <label className="line-field"><span>{words.name}</span>
-            <input className="field" disabled={disabled} value={bar.name} onChange={(e) => edit((b) => ({ ...b, name: e.target.value }), 'name')} />
-          </label>
-          <label className="line-field"><span>{words.content}</span>
-            <textarea className="field" rows={1} placeholder={bar.type === 'audio' ? words.audioMemo : words.memo} disabled={disabled} value={bar.text} onChange={(e) => edit((b) => ({ ...b, text: e.target.value }), 'memo')} />
-          </label>
-        </>
       )}
       <div className="nums">
         <NumberField label={words.start} value={bar.start} disabled={disabled}
@@ -178,19 +169,16 @@ function Instructions({ owner, instructions, history, disabled }: InstructionsPr
   return (
     <>
       {instructions.map((item) => (
-        <div className="item" key={item.id}>
-          <Icon name="instruction" />
-          <div>
-            <textarea className="field" rows={1} disabled={disabled} aria-label={words.instructionBar} value={item.text}
-              onChange={(e) => change((list) => list.map((i) => (i.id === item.id ? { ...i, text: e.target.value } : i)), `i:${item.id}`)} />
-            {item.blocked && <small className="blocked">{words.blocked(item.blocked.version)}: {item.blocked.reason}</small>}
-            {pending !== null && handed.get(item.id) === item.text && <small>{words.inProgress(pending)}</small>}
-          </div>
-          {!disabled && <button className="tool" aria-label={words.remove} title={words.remove} onClick={() => change((list) => list.filter((i) => i.id !== item.id))}><Icon name="close" size={13} /></button>}
+        <div className="ask" key={item.id}>
+          <textarea className="field" disabled={disabled} aria-label={words.instructionBar} value={item.text}
+            onChange={(e) => change((list) => list.map((i) => (i.id === item.id ? { ...i, text: e.target.value } : i)), `i:${item.id}`)} />
+          {!disabled && <button className="tool" aria-label={words.remove} title={words.remove} onClick={() => change((list) => list.filter((i) => i.id !== item.id))}><Icon name="close" size={12} /></button>}
+          {item.blocked && <small className="blocked"><Icon name="warning" size={12} />{words.blocked(item.blocked.version)}: {item.blocked.reason}</small>}
+          {pending !== null && handed.get(item.id) === item.text && <small>{words.inProgress(pending)}</small>}
         </div>
       ))}
       {!disabled && (
-        <textarea ref={input} className="field" rows={1} placeholder={owner ? words.write : undefined} aria-label={owner ? words.write : words.tabAll} value={text}
+        <textarea ref={input} className="field two" placeholder={owner ? words.write : undefined} aria-label={owner ? words.write : words.tabAll} value={text}
           onChange={(e) => setText(e.target.value)} onBlur={add}
           onKeyDown={(e) => {
             // Enter also ends Japanese conversion; that one must not submit.

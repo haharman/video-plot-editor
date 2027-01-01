@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApp, useEditorState } from './context.ts';
 import { baseName, jsonName } from './filename.ts';
-import icon from './icon.svg';
+import { AppIcon } from './icons.tsx';
 import { Menus } from './Menus.tsx';
 import type { Settings } from './settings.ts';
 
@@ -23,7 +23,7 @@ export function Header({ settings, onSettings, onView, onRestore }: Props) {
   return (
     <header>
       <div className="side">
-        <img className="app-icon" src={icon} alt="" />
+        <AppIcon />
         <Menus settings={settings} onSettings={onSettings} />
       </div>
       <FileName />

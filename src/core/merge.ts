@@ -1,7 +1,7 @@
 import { newId, type Bar, type HistoryEntry, type Instruction, type Plot, type Report } from './schema.ts';
 import { fitFades, POINT_SPAN, settleLanes } from './timeline.ts';
 
-const MERGED_FIELDS = ['type', 'name', 'text', 'start', 'duration', 'lane', 'in', 'out'] as const;
+const MERGED_FIELDS = ['type', 'text', 'start', 'duration', 'lane', 'in', 'out'] as const;
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 export class ReportError extends Error {}

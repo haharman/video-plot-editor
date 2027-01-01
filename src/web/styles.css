@@ -35,13 +35,16 @@ header { position: sticky; top: 0; z-index: 15; display: grid; grid-template-col
 .seg .on { background: var(--raise); color: var(--text); }
 .tool { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 3px; color: var(--text); }
 .tool:hover:enabled { background: var(--raise); }
-.deck { display: flex; align-items: center; gap: 4px; height: 28px; flex: none; padding: 0 6px; background: var(--panel); border-top: 1px solid var(--line); white-space: nowrap; }
+.deck { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: 4px; height: 28px; flex: none; padding: 0 6px; background: var(--panel); border-top: 1px solid var(--line); white-space: nowrap; }
 .clock b { font-weight: 400; font-size: 13px; }
 .clock span { color: var(--muted); }
-.rate { display: flex; align-items: center; }
-.rate .tool { min-width: 20px; }
-.rate .value { min-width: 28px; text-align: center; }
-.adds { display: flex; margin-left: auto; }
+.clock { padding-left: 4px; }
+.transport { display: flex; align-items: center; gap: 4px; }
+.transport .tool { min-width: 28px; }
+/* The dark well marks a number that can be changed. */
+.rate { min-width: 40px; padding: 2px 8px; text-align: center; background: var(--well); border-radius: 3px; cursor: ew-resize; touch-action: none; }
+.rate:hover { background: var(--screen); }
+.adds { display: flex; justify-content: flex-end; }
 .tool.add { display: flex; align-items: center; gap: 2px; padding: 0 5px; }
 .send { background: var(--accent); color: var(--on-accent); border-radius: 3px; padding: 3px 10px; font-weight: 600; }
 .send.quiet { background: var(--raise); color: var(--text); font-weight: 400; }
@@ -69,6 +72,8 @@ dt { color: var(--text); }
 .stage { background: var(--screen); display: grid; place-items: center; overflow: hidden; container-type: size; min-width: 0; height: min(100vw / var(--ratio), var(--preview)); flex: none; }
 .frame { position: relative; width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); overflow: hidden; container-type: size; }
 .card { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 0 6%; background: var(--screen); font-weight: 700; font-size: 8.5cqh; }
+.card .long { font-size: 5.6cqh; }
+.card small { display: block; margin-top: 2cqh; font-size: 4.4cqh; font-weight: 400; color: var(--muted); white-space: pre-wrap; }
 .subtitles { position: absolute; inset: auto 4% 7%; text-align: center; font-weight: 700; font-size: 5.6cqh; white-space: pre-wrap; text-shadow: 0 0 4px var(--screen), 0 0 2px var(--screen); }
 video { width: 100%; height: 100%; display: block; }
 
@@ -84,6 +89,7 @@ video { width: 100%; height: 100%; display: block; }
 .name { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
 .field { background: var(--well); border-radius: 3px; padding: 3px 6px; width: 100%; min-width: 0; resize: none; display: block; user-select: text; field-sizing: content; }
 input.field { field-sizing: fixed; }
+.field.two { min-height: calc(2lh + 6px); }
 .body > * { flex-shrink: 0; }
 .field::placeholder { color: var(--muted); opacity: 1; }
 .field:disabled { color: var(--muted); }
@@ -102,11 +108,17 @@ input.field { field-sizing: fixed; }
 h3 { font-size: 12px; font-weight: 600; padding-top: 4px; }
 .note { color: var(--muted); }
 .problem { padding: 0 8px; color: #ffb4a6; overflow-wrap: anywhere; }
+/* An instruction already given is a note in the instruction colour; the dark well below it takes the next one. */
+.ask { position: relative; padding: 5px 28px 5px 8px; border-radius: 4px; background: color-mix(in srgb, var(--instruction) 42%, var(--panel)); }
+.ask:focus-within { box-shadow: 0 0 0 1px var(--instruction-changed); }
+.ask .field { padding: 0; background: none; border-radius: 0; color: var(--text); }
+.ask .field:focus { outline: none; }
+.ask .tool { position: absolute; top: 2px; right: 2px; color: var(--instruction-changed); }
+.ask small { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 11px; color: var(--instruction-changed); }
+.ask .blocked { color: #ffb4a6; }
 .item { display: flex; gap: 6px; align-items: flex-start; }
-.item > .ic { margin-top: 4px; color: var(--instruction-changed); }
 .item > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .item small { display: block; font-size: 11px; color: var(--muted); padding-top: 2px; }
-.item .blocked { color: #ffb4a6; }
 .handled { margin-top: 8px; padding-top: 9px; border-top: 1px dashed #6a6a6a; }
 .handled, .past, .past > .ic { color: var(--accent); }
 .past > .ic { margin-top: 1px; }

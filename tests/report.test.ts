@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { reportRows } from '../src/core/report.ts';
 import { plot } from './helpers.ts';
 
-const bar = (id: string, start: number, more: object = {}) => ({ id, type: 'video', name: id, start, duration: 2, ...more });
+const bar = (id: string, start: number, more: object = {}) => ({ id, type: 'video', text: id, start, duration: 2, ...more });
 const done = (id: string, version = 2) => ({ id, text: id, response: 'ok', version });
 
 test('lists changes in time order, with the answers of this version only', () => {

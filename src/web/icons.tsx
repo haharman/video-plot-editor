@@ -8,7 +8,6 @@ const PATHS = {
   check: 'M2.5 7.5l3 3 6-7',
   close: 'M3.5 3.5l7 7M10.5 3.5l-7 7',
   plus: 'M7 2.5v9M2.5 7h9',
-  minus: 'M2.5 7h9',
   undo: 'M5 3L2.5 5.5 5 8M2.5 5.5h5.7a3 3 0 010 6H5.5',
   redo: 'M9 3l2.5 2.5L9 8M11.500 5.5H5.8a3 3 0 000 6h2.700',
   menu: 'M2.500 4h9M2.500 7h9M2.500 10h9',
@@ -16,6 +15,14 @@ const PATHS = {
   play: 'M4 2.5v9l7-4.5z',
   pause: 'M4.800 3v8M9.200 3v8',
 } as const;
+
+/** The app's own mark, in the accent colour. `icon.svg` is the same for the browser tab. */
+export const AppIcon = () => (
+  <svg className="app-icon" viewBox="0 0 24 24" aria-hidden="true">
+    <rect width="24" height="24" rx="4" fill="var(--accent)" />
+    <path d="M4 5h9v4H4zM9 10h11v4H9zM6 15h8v4H6z" fill="var(--on-accent)" />
+  </svg>
+);
 
 export type IconName = keyof typeof PATHS;
 

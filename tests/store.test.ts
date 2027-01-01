@@ -28,7 +28,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
 const first = () =>
   plot({
     bars: [
-      { id: 'a', type: 'video', name: 'Title', start: 0, duration: 2 },
+      { id: 'a', type: 'video', text: 'Title', start: 0, duration: 2 },
       { id: 'b', type: 'subtitle', text: 'Hello', start: 1, duration: 2, instructions: [{ id: 'i1', text: 'Shorter' }] },
     ],
   });

@@ -24,15 +24,21 @@ function Cards({ plot }: { plot: Plot }) {
   return (
     <>
       {activeBars(plot.bars, 'video', time).map((bar) => (
-        <div key={bar.id} className="card" style={{ opacity: opacityAt(bar, time) }}>{bar.name || bar.text}</div>
+        <div key={bar.id} className="card" style={{ opacity: opacityAt(bar, time) }}><CardText text={bar.text} /></div>
       ))}
       <div className="subtitles">
         {activeBars(plot.bars, 'subtitle', time).map((bar) => (
-          <p key={bar.id} style={{ opacity: opacityAt(bar, time) }}>{bar.text || bar.name}</p>
+          <p key={bar.id} style={{ opacity: opacityAt(bar, time) }}>{bar.text}</p>
         ))}
       </div>
     </>
   );
+}
+
+/** The first line stands out, and the rest is a note below it. */
+function CardText({ text }: { text: string }) {
+  const [first = '', ...rest] = text.trim().split('\n');
+  return <div className={first.length > 24 ? 'long' : ''}>{first}{rest.length > 0 && <small>{rest.join('\n')}</small>}</div>;
 }
 
 function Output({ plot, output }: { plot: Plot; output: { video: string; plot: Plot } }) {

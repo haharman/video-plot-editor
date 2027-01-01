@@ -27,4 +27,4 @@ export function usePlayer<T extends string | number | boolean>(pick: (player: Pl
 }
 
 export const barLabel = (bar: Bar, words: Words): string =>
-  (bar.type === 'subtitle' ? bar.text || bar.name : bar.name) || bar.instructions[0]?.text || bar.history.at(-1)?.text || bar.text || words.instructionBar;
+  bar.text.trim().split('\n')[0] || bar.instructions[0]?.text || bar.history.at(-1)?.text || words.type[bar.type];

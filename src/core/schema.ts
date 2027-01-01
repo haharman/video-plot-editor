@@ -27,10 +27,17 @@ export const FadeSchema = z.strictObject({
   instruction: z.string().default(''),
 });
 
-export const BarSchema = z.strictObject({
+/** Plots from before bars had a single text kept a separate `name`. Nothing of it is lost. */
+function foldName(bar: unknown): unknown {
+  if (typeof bar !== 'object' || bar === null || !('name' in bar) || typeof bar.name !== 'string') return bar;
+  const { name, text = '', ...rest } = bar as { name: string; text?: string; type?: string };
+  const shown = rest.type === 'video' || rest.type === 'audio' ? [name, text].filter(Boolean).join('\n') : text || name;
+  return { ...rest, text: shown };
+}
+
+export const BarSchema = z.preprocess(foldName, z.strictObject({
   id,
   type: z.enum(['video', 'subtitle', 'audio', 'instruction']),
-  name: z.string().default(''),
   /** video: what the shot shows. subtitle: the words on screen. audio: what is heard. instruction: unused. */
   text: z.string().default(''),
   start: time,
@@ -44,7 +51,7 @@ export const BarSchema = z.strictObject({
   out: FadeSchema.prefault({}),
   instructions: z.array(InstructionSchema).default([]),
   history: z.array(HistoryEntrySchema).default([]),
-});
+}));
 
 export const RenderSchema = z.strictObject({
   version: z.int().positive(),

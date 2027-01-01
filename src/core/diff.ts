@@ -1,7 +1,7 @@
 import { roundTime, type Bar, type Instruction, type Plot } from './schema.ts';
 import { endOf } from './timeline.ts';
 
-const BAR_FIELDS = ['name', 'text', 'start', 'duration'] as const;
+const BAR_FIELDS = ['text', 'start', 'duration'] as const;
 const SETTING_FIELDS = ['title', 'fps', 'width', 'height'] as const;
 
 export interface FieldChange {
@@ -155,7 +155,7 @@ const show = (field: string, value: string | number): string =>
 
 export function formatDiff(diff: PlotDiff, lang: Lang = 'en'): string {
   const w = WORDS[lang];
-  const label = (bar: Bar) => `${bar.id} ${w[bar.type]} ${JSON.stringify(bar.name || bar.text)}`;
+  const label = (bar: Bar, text = bar.text.split('\n')[0]) => `${bar.id} ${w[bar.type]} ${JSON.stringify(text)}`;
   const range = (bar: Bar) => (bar.duration === 0 ? sec(bar.start) : `${sec(bar.start)}-${sec(endOf(bar))}`);
   const fields = (changes: FieldChange[]) =>
     changes.map((c) => `${c.field} ${show(c.field, c.before)} -> ${show(c.field, c.after)}`).join(', ');
@@ -164,7 +164,7 @@ export function formatDiff(diff: PlotDiff, lang: Lang = 'en'): string {
     ...diff.settings.map((change) => `- ${fields([change])}`),
     ...diff.shifts.map((s) => `- ${w.shift(s.ids.length, s.ids.join(', '), s.from)}: ${s.delta > 0 ? '+' : '-'}${sec(Math.abs(s.delta))}`),
     ...diff.changed.map(({ bar, changes: list }) => `- ${label(bar)}: ${fields(list)}`),
-    ...diff.added.map((bar) => `- ${label(bar)}: ${w.added} (${range(bar)})`),
+    ...diff.added.map((bar) => `- ${label(bar, bar.text)}: ${w.added} (${range(bar)})`),
     ...diff.removed.map((bar) => `- ${label(bar)}: ${w.removed} (${range(bar)})`),
   ];
   const instructions = diff.instructions.map(({ instruction, scope, bar }) => {

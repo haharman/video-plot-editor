@@ -7,10 +7,10 @@ const v2 = () =>
   plot({
     version: 2,
     bars: [
-      { id: 'a', type: 'video', name: 'Title', start: 0, duration: 2, locked: true },
-      { id: 'b', type: 'video', name: 'Gameplay', start: 2, duration: 4 },
+      { id: 'a', type: 'video', text: 'Title', start: 0, duration: 2, locked: true },
+      { id: 'b', type: 'video', text: 'Gameplay', start: 2, duration: 4 },
       { id: 'c', type: 'subtitle', text: 'Coins', start: 6, duration: 1 },
-      { id: 'd', type: 'video', name: 'Result', start: 6, duration: 3 },
+      { id: 'd', type: 'video', text: 'Result', start: 6, duration: 3 },
     ],
   });
 
@@ -51,11 +51,22 @@ test('ignores lanes and locks, and lists instruction bars only as instructions',
 
 test('reports sound bars like any other content', () => {
   const base = v2();
-  const sound = plot({ bars: [{ id: 's', type: 'audio', name: 'Coin sound', text: 'Short and bright', start: 6, duration: 1 }] }).bars;
+  const sound = plot({ bars: [{ id: 's', type: 'audio', text: 'Coin sound', start: 6, duration: 1 }] }).bars;
   const diff = diffPlots(base, { ...base, version: 3, bars: [...base.bars, ...sound] });
   expect(diff.added.map((bar) => bar.id)).toEqual(['s']);
   expect(formatDiff(diff)).toContain('s audio "Coin sound": added');
   expect(formatDiff(diff, 'ja')).toContain('s 音 "Coin sound": 追加');
+});
+
+test('an older plot with a separate name keeps both texts', () => {
+  const [shot, line] = plot({
+    bars: [
+      { id: 'a', type: 'video', name: 'Title', text: 'The tool in the middle', start: 0, duration: 1 },
+      { id: 'b', type: 'subtitle', name: '', text: 'Hello', start: 0, duration: 1 },
+    ],
+  }).bars;
+  expect([shot, line].map((bar) => bar!.text)).toEqual(['Title\nThe tool in the middle', 'Hello']);
+  expect(shot).not.toHaveProperty('name');
 });
 
 test('formats a work order', () => {
@@ -69,7 +80,7 @@ test('formats a work order', () => {
         .filter((bar) => bar.id !== 'd')
         .map((bar) => (bar.id === 'b' ? { ...bar, instructions: [{ id: 'i2', text: 'Closer' }], out: { duration: 1, instruction: '' } } : bar)),
       { id: 'r', type: 'instruction', start: 4, duration: 0, instructions: [{ id: 'i3', text: 'Sound here', blocked: { version: 2, reason: 'no audio' } }] },
-      { id: 'e', type: 'video', name: 'Outro', start: 9, duration: 2.5 },
+      { id: 'e', type: 'video', text: 'Outro', start: 9, duration: 2.5 },
     ],
   });
   expect(formatDiff(diffPlots(base, target))).toBe(
