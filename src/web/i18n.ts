@@ -1,5 +1,5 @@
 const ja = {
-  untitled: '無題.json', fileName: 'ファイル名', menus: { file: 'ファイル', edit: '編集', view: '表示', help: 'ヘルプ' }, selectAll: 'すべて選択', tidy: 'タイムラインを整理', chooseVersion: '版を選ぶ', noVideoYet: '納品待ち',
+  untitled: '無題.json', fileName: 'ファイル名', menus: { file: 'ファイル', edit: '編集', view: '表示', help: 'ヘルプ' }, selectAll: 'すべて選択', tidy: 'タイムラインを整理', chooseVersion: '版を選ぶ', noVideoYet: '動画待ち',
   quality: { draft: '下書き', final: '本番' }, draftHint: '下書きとして渡すときの解像度。本番は上の幅と高さになります',
   send: 'AIに渡す', sendHint: '版を確定して、Claude Codeに貼るプロンプトをコピーします', aiWaiting: 'AI待機中', aiReady: '貼らなくても、渡すと始まります',
   unread: (v: number) => `V${v} 未読`, unreadHint: 'まだ差分が読まれていません', read: (v: number) => `V${v} 既読`, readHint: '差分が読まれました',
@@ -41,7 +41,7 @@ const ja = {
 export type Words = typeof ja;
 
 const en: Words = {
-  untitled: 'untitled.json', fileName: 'File name', menus: { file: 'File', edit: 'Edit', view: 'View', help: 'Help' }, selectAll: 'Select all', tidy: 'Tidy the timeline', chooseVersion: 'Choose a version', noVideoYet: 'no video yet',
+  untitled: 'untitled.json', fileName: 'File name', menus: { file: 'File', edit: 'Edit', view: 'View', help: 'Help' }, selectAll: 'Select all', tidy: 'Tidy the timeline', chooseVersion: 'Choose a version', noVideoYet: 'awaiting video',
   quality: { draft: 'Draft', final: 'Final' }, draftHint: 'Size of a draft handed to the AI. The final one uses the width and height above',
   send: 'Hand to AI', sendHint: 'Fixes the version and copies the prompt for Claude Code', aiWaiting: 'AI waiting', aiReady: 'It starts when you hand over, without pasting',
   unread: (v) => `V${v} unread`, unreadHint: 'Its diff has not been read yet', read: (v) => `V${v} read`, readHint: 'Its diff has been read',
