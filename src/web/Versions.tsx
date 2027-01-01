@@ -1,3 +1,4 @@
+import type { Quality } from '../core/schema.ts';
 import { useApp, useEditorState } from './context.ts';
 import { Dropdown } from './Dropdown.tsx';
 import { Icon } from './icons.tsx';
@@ -5,9 +6,10 @@ import { Icon } from './icons.tsx';
 /** The version on screen. Clicking it unfolds all of them, the newest first. */
 export function Versions({ onView }: { onView: (version: number | null) => void }) {
   const { words } = useApp();
-  const { draft, viewing } = useEditorState();
+  const { draft, viewing, pending, pendingPlot } = useEditorState();
   const shown = viewing?.version ?? draft.version;
   const earlier = [...draft.renders].sort((a, b) => b.version - a.version);
+  const quality = (of: Quality | undefined) => of && words.quality[of];
 
   return (
     <Dropdown className="versions" button="version" label={words.chooseVersion} title={words.chooseVersion}
@@ -23,7 +25,8 @@ export function Versions({ onView }: { onView: (version: number | null) => void 
         return (
           <>
             {row(draft.version, '', null)}
-            {earlier.map((render) => row(render.version, [render.quality && words.quality[render.quality], render.note].filter(Boolean).join(' · '), render.version))}
+            {pending !== null && row(pending, [quality(pendingPlot?.quality), words.noVideoYet].filter(Boolean).join(' · '), pending)}
+            {earlier.map((render) => row(render.version, [quality(render.quality), render.note].filter(Boolean).join(' · '), render.version))}
           </>
         );
       }}

@@ -1,9 +1,10 @@
-/** What can be told about the AI from the commands it runs. */
+/** What is known for sure about the AI, from the commands it runs. Whether it is still at work is not. */
 export interface AiStatus {
-  /** `plot wait` is running right now, so a version handed over is taken at once. */
+  /** A command is waiting right now, and ends as soon as a version is handed over. */
   waiting: boolean;
-  /** The version the AI has picked up, and when. null until it does. */
-  received: { version: number; at: string } | null;
+  /** When the pending version was handed over, and when its diff was first read. */
+  handed: string | null;
+  read: string | null;
   /** How to call `plot` here, and the project folder: what Claude Code has to be told. */
   command: string;
   dir: string;

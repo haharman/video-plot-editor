@@ -2,48 +2,36 @@ import { useEffect, useState } from 'react';
 import { useApp, useEditorState } from './context.ts';
 import { Dropdown } from './Dropdown.tsx';
 
-/** Whether the AI is there and what it is doing. Unfolds to what the human can do about it. */
-export function AiPanel() {
+/** What is known about the version that was handed over: read or not, and since when. It does not guess whether the AI is at work. */
+export function AiPanel({ copied, onCopy }: { copied: boolean | null; onCopy: (version: number) => void }) {
   const { editor, words } = useApp();
   const { ai, pending } = useEditorState();
-  const working = pending !== null && ai.received?.version === pending;
-  const [state, text] = working ? ['working', words.working(pending)]
-    : pending !== null ? ['queued', words.aiQueued(pending)]
-    : ai.waiting ? ['waiting', words.aiWaiting] : ['away', words.aiAway];
+  const now = useNow();
+  if (pending === null) return ai.waiting ? <span className="ai-state waiting" title={words.aiReady}><span><i className="dot" /><b>{words.aiWaiting}</b></span></span> : null;
 
+  const state = ai.read ? 'read' : 'unread';
+  const since = ai.read ?? ai.handed;
+  const text = copied === null ? words[state](pending) : copied ? words.copied : words.copyFailed;
+  const ago = copied === null && since ? words.ago(Math.floor((now - Date.parse(since)) / 60_000)) : '';
   return (
-    // The key lets every change of state come in with its own little motion.
-    <Dropdown className="ai" button={`ai-state ${state}`} label={text} title={text} face={<span key={state}><i className="dot" /><b>{text}</b></span>}>
-      {() => (
-        <div className="ai-panel">
-          <p className="ai-head"><i className={`dot ${state}`} />{text}</p>
-          {working ? <Taken at={ai.received!.at} /> : ai.waiting ? <p className="note">{words.aiReady}</p> : <Call text={words.aiPrompt(ai.command, ai.dir)} />}
-          {pending !== null && <button className="send quiet" onClick={() => void editor.recall()}>{words.recall}</button>}
-        </div>
+    <Dropdown className="ai" button={`ai-state ${state}`} label={text} title={words[`${state}Hint`]}
+      // The key lets every change come in with its own little motion.
+      face={<span key={text}><i className="dot" /><b role="status">{text}</b>{ago && <small>{ago}</small>}</span>}>
+      {(close) => (
+        <>
+          <button className="row" role="menuitem" onClick={() => { close(); onCopy(pending); }}>{words.copy}</button>
+          <button className="row" role="menuitem" onClick={() => { close(); void editor.recall(); }}>{words.recall}</button>
+        </>
       )}
     </Dropdown>
   );
 }
 
-function Taken({ at }: { at: string }) {
-  const { words } = useApp();
+function useNow(): number {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 10_000);
     return () => clearInterval(timer);
   }, []);
-  return <><p>{words.aiTaken(Math.max(0, Math.floor((now - Date.parse(at)) / 60_000)))}</p><p className="note">{words.aiTakenHint}</p></>;
-}
-
-/** Nobody is waiting: what to tell Claude Code so that somebody is. */
-function Call({ text }: { text: string }) {
-  const { words } = useApp();
-  const [copied, setCopied] = useState(false);
-  return (
-    <>
-      <p className="note">{words.aiCall}</p>
-      <p className="prompt">{text}</p>
-      <button className="send" onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true), () => {})}>{copied ? words.copied : words.copy}</button>
-    </>
-  );
+  return now;
 }

@@ -34,7 +34,7 @@ const MERGE_WINDOW = 1000;
 export class Editor {
   state: EditorState = {
     ready: false, draft: EMPTY, pending: null, pendingPlot: null, base: null, viewing: null, report: null,
-    selection: [], canUndo: false, canRedo: false, error: null, ai: { waiting: false, received: null, command: '', dir: '' },
+    selection: [], canUndo: false, canRedo: false, error: null, ai: { waiting: false, handed: null, read: null, command: '', dir: '' },
   };
   readonly backend: Backend;
   private readonly listeners = new Set<() => void>();
@@ -154,7 +154,7 @@ export class Editor {
   /** Opens the release notes: of the version on screen, or of the newest one. */
   openReport = async (): Promise<void> => {
     const { base, draft, viewing } = this.state;
-    const after = viewing ?? base;
+    const after = viewing && draft.renders.some((render) => render.version === viewing.version) ? viewing : base;
     if (!after) return;
     const earlier = draft.renders.map((render) => render.version).filter((version) => version < after.version);
     try {
@@ -234,7 +234,11 @@ export class Editor {
     ]);
     const before = this.state.base;
     const arrived = this.state.ready && base !== null && base.version > (before?.version ?? 0);
-    this.set({ ready: true, pending: remote.pending, base, pendingPlot, error: null, ...(arrived && { report: { before, after: base } }) });
+    let { viewing } = this.state;
+    // The version on screen may have got its video just now, or been taken back.
+    if (viewing && viewing.version === base?.version) viewing = base;
+    else if (viewing && viewing.version >= remote.plot.version) viewing = null;
+    this.set({ ready: true, pending: remote.pending, base, pendingPlot, viewing, error: null, ...(arrived && { report: { before, after: base } }) });
   }
 
   private set(change: Partial<EditorState>): void {

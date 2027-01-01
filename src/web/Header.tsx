@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { copyText } from './clipboard.ts';
 import { openQuestions, useApp, useEditorState } from './context.ts';
 import { baseName, jsonName } from './filename.ts';
 import { AppIcon, Icon } from './icons.tsx';
@@ -12,6 +13,7 @@ import { Versions } from './Versions.tsx';
 /** How long the button is busy at least, and the motion `take` in styles.css. */
 const BUSY_MS = 300;
 const TAKE_MS = 320;
+const COPIED_MS = 2000;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 interface Props {
@@ -24,13 +26,24 @@ interface Props {
 
 export function Header({ settings, onSettings, onView, onRestore, onAsk }: Props) {
   const { editor, words } = useApp();
-  const { draft, viewing, pending, base } = useEditorState();
+  const { draft, viewing, pending, base, ai } = useEditorState();
   const open = openQuestions(draft);
   const [sending, setSending] = useState<'busy' | 'leaving' | null>(null);
+  /** Set for a moment after the prompt was copied: whether it worked. */
+  const [copied, setCopied] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (copied === null) return;
+    const timer = setTimeout(() => setCopied(null), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const copyPrompt = (version: number) => copyText(words.prompt(version, `${ai.command} diff v${version} --dir "${ai.dir}"`));
+
   const send = async (quality: Quality) => {
     setSending('busy');
-    await Promise.all([editor.handOff(quality), pause(BUSY_MS)]);
+    // Browsers let a page copy only right after the click, so this does not wait for the version.
+    const [worked] = await Promise.all([copyPrompt(draft.version), editor.handOff(quality), pause(BUSY_MS)]);
     if (editor.getState().pending !== null) {
+      setCopied(worked);
       setSending('leaving');
       await pause(TAKE_MS);
     }
@@ -46,7 +59,7 @@ export function Header({ settings, onSettings, onView, onRestore, onAsk }: Props
       <div className="document">
         <FileName />
         <Versions onView={onView} />
-        {(viewing ?? base) && <button className="tool notes" aria-label={words.notes} title={words.notes} onClick={() => void editor.openReport()}><Icon name="notes" size={14} /></button>}
+        {(viewing ? draft.renders.some((render) => render.version === viewing.version) : base) && <button className="tool notes" aria-label={words.notes} title={words.notes} onClick={() => void editor.openReport()}><Icon name="notes" size={14} /></button>}
       </div>
       <div className="side end">
       {open > 0 && !viewing && <button className="tool bell" aria-label={words.questions(open)} title={words.questions(open)} onClick={onAsk}><Icon name="bell" size={16} /><b className="count">{open}</b></button>}
@@ -54,7 +67,7 @@ export function Header({ settings, onSettings, onView, onRestore, onAsk }: Props
         <button className="send" title={words.restoreHint(viewing.version, draft.version)} onClick={onRestore}><Icon name="rewind" size={13} />{words.restore}</button>
       ) : (
         <>
-          <AiPanel />
+          <AiPanel copied={copied} onCopy={(version) => void copyPrompt(version).then(setCopied)} />
           {(pending === null || sending) && <HandOver sending={sending} onSend={(quality) => void send(quality)} />}
         </>
       )}

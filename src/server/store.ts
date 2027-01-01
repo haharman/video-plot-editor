@@ -89,7 +89,7 @@ export class Store {
   }
 
   private get receipt(): string {
-    return join(this.dir, '.plot', 'received');
+    return join(this.dir, '.plot', 'read');
   }
 
   /** Says that the AI is there and will take the next version at once; `false` takes it back. */
@@ -99,25 +99,22 @@ export class Store {
     writeFileSync(this.heartbeat, String(process.pid));
   }
 
-  /** Notes that the AI has the pending version in hand. Only the first time counts. */
-  receive(version: number): void {
-    if (version !== this.pending() || this.received()?.version === version) return;
+  /** Notes that the diff of the pending version was read. Only the first time counts. */
+  markRead(version: number): void {
+    if (version !== this.pending() || existsSync(this.receipt)) return;
     mkdirSync(join(this.dir, '.plot'), { recursive: true });
-    writeFileSync(this.receipt, JSON.stringify({ version, at: new Date().toISOString() }));
+    writeFileSync(this.receipt, '');
   }
 
-  aiStatus(): Pick<AiStatus, 'waiting' | 'received'> {
+  aiStatus(): Pick<AiStatus, 'waiting' | 'handed' | 'read'> {
+    const touched = (path: string) => statSync(path, { throwIfNoEntry: false })?.mtime;
     // A killed process leaves its file behind, but stops touching it.
-    const beat = statSync(this.heartbeat, { throwIfNoEntry: false })?.mtimeMs ?? 0;
-    return { waiting: Date.now() - beat < HEARTBEAT_LOST, received: this.received() };
-  }
-
-  private received(): AiStatus['received'] {
-    try {
-      return JSON.parse(readFileSync(this.receipt, 'utf8'));
-    } catch {
-      return null;
-    }
+    const beat = touched(this.heartbeat)?.getTime() ?? 0;
+    return {
+      waiting: Date.now() - beat < HEARTBEAT_LOST,
+      handed: touched(this.signal)?.toISOString() ?? null,
+      read: touched(this.receipt)?.toISOString() ?? null,
+    };
   }
 
   state(): State {

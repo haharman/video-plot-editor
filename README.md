@@ -37,7 +37,7 @@ Your project is a plain folder with `plot.json` and its own Git repository. Each
 
 ## What the AI reads
 
-The top right of the editor shows whether the AI is waiting and whether it has picked up your version. While it says "AI not connected", click it to copy what to paste into Claude Code. `node src/cli.ts --help` lists the commands for the AI.
+**Hand to AI** fixes the version and copies a prompt. Paste it into Claude Code, which then reads the diff and how to deliver. After delivering it waits for the next version, so as long as you leave it open, the next one starts without pasting. The top right of the editor shows whether your version has been read. `node src/cli.ts --help` lists the commands for the AI.
 
 `plot diff` is what the AI works from:
 

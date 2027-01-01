@@ -13,7 +13,7 @@ export function HandOver({ sending, onSend }: { sending: 'busy' | 'leaving' | nu
   const { words } = useApp();
   const { draft } = useEditorState();
   return (
-    <Dropdown className="hand-over" button={`send hand ${sending ?? ''}`} label={words.send} disabled={sending !== null || draft.bars.length + draft.instructions.length === 0}
+    <Dropdown className="hand-over" button={`send hand ${sending ?? ''}`} label={words.send} title={words.sendHint} disabled={sending !== null || draft.bars.length + draft.instructions.length === 0}
       face={<><Icon name="robot" size={14} /><span>{words.send}</span></>}>
       {(close) => (
         <>

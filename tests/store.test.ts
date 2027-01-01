@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { formatDiff, hasContentChanges } from '../src/core/diff.ts';
+import { formatGuide } from '../src/core/guide.ts';
 import { ReportSchema } from '../src/core/schema.ts';
 import { createPlotServer } from '../src/server/server.ts';
 import { StaleError, Store } from '../src/server/store.ts';
@@ -120,36 +121,49 @@ interface Reply {
   headers: Record<string, unknown>;
 }
 
-test('the AI leaves a trace when it waits and when it takes a version', () => {
-  expect(store.aiStatus()).toEqual({ waiting: false, received: null });
+test('the AI leaves a trace when it waits and when it reads the diff', () => {
+  const nothing = { waiting: false, handed: null, read: null };
+  expect(store.aiStatus()).toEqual(nothing);
   store.setWaiting(true);
   expect(store.aiStatus().waiting).toBe(true);
-  // A killed `plot wait` cannot say goodbye, but its last sign of life grows old.
+  // A killed command cannot say goodbye, but its last sign of life grows old.
   const old = new Date(Date.now() - 60_000);
   utimesSync(join(dir, '.plot/waiting'), old, old);
   expect(store.aiStatus().waiting).toBe(false);
   store.setWaiting(true);
   store.setWaiting(false);
-  expect(store.aiStatus().waiting).toBe(false);
 
   store.import(first());
-  store.receive(1);
-  expect(store.aiStatus().received).toBeNull(); // Nothing was handed over yet.
+  store.markRead(1);
+  expect(store.aiStatus()).toEqual(nothing); // Nothing was handed over yet.
   store.handOff();
-  expect(store.aiStatus().received).toBeNull();
-  store.receive(1);
-  const { received } = store.aiStatus();
-  expect(received).toMatchObject({ version: 1 });
-  store.receive(1);
-  expect(store.aiStatus().received).toEqual(received);
+  expect(store.aiStatus()).toEqual({ ...nothing, handed: expect.any(String) });
+  store.markRead(1);
+  utimesSync(join(dir, '.plot/read'), old, old);
+  store.markRead(1);
+  expect(store.aiStatus().read).toBe(old.toISOString()); // The first time counts.
   store.recall();
-  expect(store.aiStatus().received).toBeNull();
+  expect(store.aiStatus()).toEqual(nothing);
 
   store.handOff();
-  store.receive(1);
+  store.markRead(1);
   store.finish(report(1, answered));
-  expect(store.aiStatus().received).toBeNull();
+  expect(store.aiStatus()).toEqual(nothing);
   expect(git('status', '--short')).not.toContain('.plot');
+});
+
+test('the guide that comes with the diff leads to a report that is accepted', () => {
+  store.import(first());
+  store.handOff();
+  const command = (args: string) => `plot ${args}`;
+  const guide = formatGuide(store.handedPlot(1), command);
+  expect(guide).toContain('Read the whole plot: plot show v1');
+  const example = JSON.parse(guide.split('\n').find((line) => line.startsWith('{'))!);
+  expect(example.responses).toMatchObject([{ id: 'i1' }]);
+  store.finish(ReportSchema.parse(example));
+
+  store.handOff();
+  expect(formatGuide(store.handedPlot(2), command)).toContain('Apply only the above to renders/v1.mp4.');
 });
 
 test('the server saves, reports conflicts, streams ranges and turns other origins away', async () => {

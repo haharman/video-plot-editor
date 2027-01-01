@@ -82,19 +82,16 @@ header { position: relative; z-index: 15; display: grid; grid-template-columns: 
 @keyframes take { 25% { transform: translateY(-4px) rotate(-10deg); } 45% { transform: translateX(-2px); } 100% { transform: translateX(110px); } }
 @keyframes taken { 45% { transform: none; opacity: 1; } 100% { transform: translateX(70px); opacity: 0; } }
 .ai-state { padding: 3px 7px; border-radius: 3px; color: var(--muted); overflow: hidden; }
-.ai-state:hover, .ai-state.on { background: var(--raise); color: var(--text); }
+button.ai-state:hover, .ai-state.on { background: var(--raise); color: var(--text); }
 .ai-state span { display: flex; align-items: center; gap: 6px; animation: come .28s cubic-bezier(.2, 1.3, .4, 1); }
 .ai-state b { font-weight: 400; }
 @keyframes come { from { transform: translateX(-10px); opacity: 0; } }
 .dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #7a7a7a; }
-.waiting .dot, .dot.waiting { background: #6fd08c; }
-.queued .dot, .dot.queued { background: #f0b35a; }
-.working .dot, .dot.working { background: #6fb1ff; animation: breathe 1.6s ease-in-out infinite; }
-@keyframes breathe { 50% { opacity: .35; } }
-.ai .popover { top: calc(100% + 4px); left: auto; right: 0; width: 290px; max-width: calc(100vw - 16px); border-radius: 4px; }
-.ai-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 5px 6px 6px; }
-.ai-head { display: flex; align-items: center; gap: 6px; }
-.prompt { padding: 6px 8px; background: var(--well); border-radius: 3px; user-select: text; overflow-wrap: anywhere; font-size: 11px; }
+.waiting .dot { background: #6fd08c; }
+.unread .dot { background: #f0b35a; }
+.read .dot { background: #6fb1ff; }
+.ai-state small { font-size: 11px; opacity: .75; }
+.ai .popover { top: calc(100% + 4px); left: auto; right: 0; min-width: 0; border-radius: 4px; }
 .notes { color: var(--muted); }
 .notes:hover { color: var(--text); }
 .menus { display: flex; }
@@ -370,7 +367,7 @@ h2 { font-size: 14px; font-weight: 600; }
 
 /* Small: only what fits stays in words. */
 @media (max-width: 599px) {
-  .ai-state:not(.queued, .working) b { display: none; }
+  .ai-state.waiting b { display: none; }
   .letter { display: none; }
   .menu { position: static; }
   .menus .popover { top: 100%; left: 8px; max-width: calc(100vw - 16px); }

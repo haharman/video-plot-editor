@@ -123,3 +123,36 @@ test('locked bars and past versions cannot be edited', async () => {
   editor.edit(rename('a', 'no'));
   expect(byId(editor.state.draft.bars, 'a').text).toBe('A');
 });
+
+test('a handed-over version can be looked at, until it is delivered or taken back', async () => {
+  const remote = (version: number, pending: number | null, renders: number[], revision: string): RemoteState => ({
+    plot: plot({ version, renders: renders.map((n) => ({ version: n, video: `renders/v${n}.mp4` })) }), revision, pending,
+  });
+  let now = remote(3, 2, [1], '1');
+  let delivered = false;
+  let notify = () => {};
+  const { backend } = fake();
+  const editor = new Editor({
+    ...backend, load: async () => now, subscribe: (callback) => ((notify = callback), () => {}),
+    version: async (version) => plot({ version, title: version === 2 && delivered ? 'result' : 'handed' }),
+  });
+  editor.start();
+  await settle();
+  await editor.view(2);
+  expect(editor.state.viewing).toMatchObject({ version: 2, title: 'handed' });
+
+  delivered = true;
+  now = remote(3, null, [1, 2], '2');
+  notify();
+  await settle();
+  expect(editor.state.viewing?.title).toBe('result');
+
+  now = remote(4, 3, [1, 2], '3');
+  notify();
+  await settle();
+  await editor.view(3);
+  now = remote(3, null, [1, 2], '4');
+  notify();
+  await settle();
+  expect(editor.state.viewing).toBeNull();
+});

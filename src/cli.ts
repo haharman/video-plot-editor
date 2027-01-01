@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { formatDiff } from './core/diff.ts';
+import { formatGuide } from './core/guide.ts';
 import { PlotSchema, ReportSchema } from './core/schema.ts';
 import { createPlotServer } from './server/server.ts';
 import { parsePlot, Store, StoreError } from './server/store.ts';
@@ -18,10 +19,11 @@ For people
 For the AI
   plot schema [report]      print the JSON Schema of plot.json, or of the report for "done"
   plot import <file>        check a plot and make it the draft  [--force]
-  plot wait                 block until a version is handed over, then exit
-  plot diff [v3]            what changed and what is asked      [--json] [--lang en|ja]
+  plot diff [v3]            what changed, what is asked and how to deliver  [--json] [--lang en|ja]
   plot show <v3>            print that version's plot exactly as handed over
-  plot done <report.json>   deliver the video, answers and questions [--plot edited.json]
+  plot done <report.json>   deliver the video, answers and questions, then wait like "wait"
+                            [--plot edited.json] [--once: do not wait]
+  plot wait                 block until a version is handed over, then exit
 
 Every command takes --dir <project> (default: the current folder).`;
 
@@ -34,6 +36,7 @@ const { values, positionals } = parseArgs({
     plot: { type: 'string' },
     json: { type: 'boolean', default: false },
     force: { type: 'boolean', default: false },
+    once: { type: 'boolean', default: false },
     help: { type: 'boolean', short: 'h', default: false },
   },
 });
@@ -58,14 +61,15 @@ function versionNumber(value: string): number {
 
 const openStore = () => Store.open(values.dir ?? '.');
 
-async function waitForHandoff(store: Store): Promise<number> {
+/** How `plot` was started, so that what it prints can be run as it is. */
+const self = `node "${process.argv[1]}"`;
+const commandFor = (store: Store) => (args: string) => `${self} ${args} --dir "${store.dir}"`;
+
+async function waitForHandoff(store: Store): Promise<void> {
   const leave = () => process.exit(130);
   process.once('SIGINT', leave).once('SIGTERM', leave).once('exit', () => store.setWaiting(false));
   for (let version = store.pending(); ; ) {
-    if (version !== null) {
-      store.receive(version);
-      return version;
-    }
+    if (version !== null) return print(`v${version} was handed over. Next: ${commandFor(store)(`diff v${version}`)}`);
     while (!existsSync(store.signal)) {
       store.setWaiting(true);
       await new Promise((done) => setTimeout(done, 1000));
@@ -80,7 +84,7 @@ async function serve(store: Store): Promise<void> {
   const built = import.meta.url.endsWith('.ts') ? '../dist/web' : './web';
   const webRoot = fileURLToPath(new URL(built, import.meta.url));
   if (!existsSync(webRoot)) throw new StoreError('The editor is not built yet. Run: npm run build');
-  const server = createPlotServer(store, webRoot, `node "${process.argv[1]}"`);
+  const server = createPlotServer(store, webRoot, self);
   const first = Number(values.port);
   for (let port = first; ; port++) {
     try {
@@ -115,22 +119,27 @@ async function main(): Promise<void> {
       const { plot } = openStore().import(parsePlot(readText(path), path), values.force);
       return print(`Draft v${plot.version} now has ${plot.bars.length} bar(s).`);
     }
-    case 'wait': {
-      const version = await waitForHandoff(openStore());
-      return print(`v${version} was handed over. Next: plot diff v${version}`);
-    }
+    case 'wait':
+      return waitForHandoff(openStore());
     case 'diff': {
       const store = openStore();
-      const version = argument ? versionNumber(argument) : (store.pending() ?? undefined);
+      const pending = store.pending();
+      const version = argument ? versionNumber(argument) : (pending ?? undefined);
       const diff = store.diff(version);
-      // Reading it is taking it, also without having waited.
-      if (version !== undefined) store.receive(version);
-      return print(values.json ? diff : formatDiff(diff, values.lang === 'ja' ? 'ja' : 'en'));
+      const asked = version !== undefined && version === pending;
+      if (asked) store.markRead(version);
+      if (values.json) return print(diff);
+      print(formatDiff(diff, values.lang === 'ja' ? 'ja' : 'en'));
+      if (asked) print(`\n${formatGuide(store.handedPlot(version), commandFor(store))}`);
+      return;
     }
     case 'show':
       return print(openStore().handedPlot(versionNumber(required(argument, 'a version'))));
     case 'done': {
-      const path = resolve(required(argument, 'a report file'));
+      const store = openStore();
+      // The guide names it from the project folder, and the AI may be anywhere.
+      const given = required(argument, 'a report file');
+      const path = existsSync(given) ? resolve(given) : resolve(store.dir, given);
       let data: unknown;
       try {
         data = JSON.parse(readText(path));
@@ -141,8 +150,9 @@ async function main(): Promise<void> {
       const report = ReportSchema.safeParse(data);
       if (!report.success) throw new StoreError(`${path} is not a valid report:\n${z.prettifyError(report.error)}`);
       const plot = values.plot ? parsePlot(readText(values.plot), values.plot) : report.data.plot;
-      openStore().finish({ ...report.data, plot });
-      return print(`v${report.data.version} delivered. Next: plot wait`);
+      store.finish({ ...report.data, plot });
+      print(`v${report.data.version} delivered.`);
+      return values.once ? undefined : waitForHandoff(store);
     }
     default:
       throw new StoreError(`Unknown command "${command}". See: plot --help`);
