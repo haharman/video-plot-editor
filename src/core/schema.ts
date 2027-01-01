@@ -11,20 +11,45 @@ export const InstructionSchema = z.strictObject({
   text: z.string(),
   /** Set when the AI could not carry the instruction out. It stays open. */
   blocked: z.strictObject({ version: z.int().positive(), reason: z.string() }).optional(),
-});
-
-export const HistoryEntrySchema = z.strictObject({
-  id,
-  /** `instruction`: a request that was handled. `proposal`: an AI edit that lost to a human edit. */
-  kind: z.enum(['instruction', 'proposal']).default('instruction'),
-  text: z.string(),
-  response: z.string().default(''),
-  version: z.int().positive(),
+  /** Set when an answer was not good enough: what was asked and answered before. `text` then says what is still wrong, or is empty. */
+  again: z.strictObject({ text: z.string(), response: z.string(), version: z.int().positive() }).optional(),
 });
 
 export const FadeSchema = z.strictObject({
   duration: time.default(0),
   instruction: z.string().default(''),
+});
+
+const BarTypeSchema = z.enum(['video', 'subtitle', 'audio', 'instruction']);
+
+/** An AI edit to one bar, ready to be put in place. */
+const PatchSchema = z
+  .strictObject({ type: BarTypeSchema, text: z.string(), material: z.string(), start: time, duration: time, in: FadeSchema, out: FadeSchema })
+  .partial();
+
+export const HistoryEntrySchema = z.strictObject({
+  id,
+  /** `instruction`: a request that was handled. `proposal`: an AI edit that lost to a human edit. `question`: one from the AI, with the human's answer. */
+  kind: z.enum(['instruction', 'proposal', 'question']).default('instruction'),
+  text: z.string(),
+  response: z.string().default(''),
+  version: z.int().positive(),
+  /** Only for a proposal that can still be adopted: the edit itself, or `remove` for deleting the bar. */
+  patch: PatchSchema.optional(),
+  remove: z.literal(true).optional(),
+});
+
+/** Asked by the AI, which does not wait: it goes on as `assumed` until the human answers otherwise. */
+export const QuestionSchema = z.strictObject({
+  id,
+  text: z.string().min(1),
+  /** What it is about: a bar, a moment in seconds, or the whole video when both are left out. */
+  bar: z.string().optional(),
+  at: time.optional(),
+  /** Answers to choose from. Any other answer can be typed. */
+  options: z.array(z.string().min(1)).default([]),
+  assumed: z.string().min(1),
+  answer: z.string().min(1).optional(),
 });
 
 /** Plots from before bars had a single text kept a separate `name`. Nothing of it is lost. */
@@ -37,9 +62,11 @@ function foldName(bar: unknown): unknown {
 
 export const BarSchema = z.preprocess(foldName, z.strictObject({
   id,
-  type: z.enum(['video', 'subtitle', 'audio', 'instruction']),
+  type: BarTypeSchema,
   /** video: what the shot shows. subtitle: the words on screen. audio: what is heard. instruction: unused. */
   text: z.string().default(''),
+  /** video and audio: what to make it from, in free words: a path, a file name, or roughly where to look. */
+  material: z.string().default(''),
   start: time,
   /** 0 makes the bar a point in time. */
   duration: time,
@@ -80,7 +107,12 @@ export const PlotSchema = z
     /** How long the finished video may be, in seconds. 0 means no limit. */
     minLength: time.default(0),
     maxLength: time.default(0),
+    /** These three hold for every version. Unlike instructions they are never done. */
+    font: z.string().default(''),
+    colors: z.string().default(''),
+    rules: z.string().default(''),
     bars: z.array(BarSchema).default([]),
+    questions: z.array(QuestionSchema).default([]),
     instructions: z.array(InstructionSchema).default([]),
     history: z.array(HistoryEntrySchema).default([]),
     renders: z.array(RenderSchema).default([]),
@@ -100,6 +132,11 @@ export const PlotSchema = z
       });
     };
     checkInstructions(plot.instructions, ['instructions']);
+    const questionIds = new Set<string>();
+    plot.questions.forEach((question, i) => {
+      if (questionIds.has(question.id)) ctx.addIssue({ code: 'custom', path: ['questions', i, 'id'], message: `Duplicate question id "${question.id}"` });
+      questionIds.add(question.id);
+    });
     plot.bars.forEach((bar, i) => {
       if (barIds.has(bar.id)) {
         ctx.addIssue({ code: 'custom', path: ['bars', i, 'id'], message: `Duplicate bar id "${bar.id}"` });
@@ -120,12 +157,15 @@ export const ReportSchema = z.strictObject({
   responses: z
     .array(z.strictObject({ id, status: z.enum(['done', 'blocked']), response: z.string().min(1) }))
     .default([]),
+  /** What the AI was unsure about. It has gone on with what it says under `assumed`. */
+  questions: z.array(QuestionSchema.omit({ id: true, answer: true })).default([]),
   /** The handed-over plot with the AI's own edits. Leave out when nothing was edited. */
   plot: PlotSchema.optional(),
 });
 
 export type Instruction = z.infer<typeof InstructionSchema>;
 export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
+export type Question = z.infer<typeof QuestionSchema>;
 export type Fade = z.infer<typeof FadeSchema>;
 export type Bar = z.infer<typeof BarSchema>;
 export type BarType = Bar['type'];
@@ -134,7 +174,7 @@ export type Render = z.infer<typeof RenderSchema>;
 export type Plot = z.infer<typeof PlotSchema>;
 export type Report = z.infer<typeof ReportSchema>;
 
-export function newId(prefix: 'b' | 'i', taken: Iterable<string> = []): string {
+export function newId(prefix: 'b' | 'i' | 'q', taken: Iterable<string> = []): string {
   const used = new Set(taken);
   for (;;) {
     const candidate = `${prefix}_${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`;

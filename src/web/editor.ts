@@ -23,7 +23,7 @@ export interface EditorState {
 
 const EMPTY: Plot = {
   schemaVersion: 1, title: '', version: 1, fps: 30, width: 1920, height: 1080, draftSize: 540, minLength: 0, maxLength: 0,
-  bars: [], instructions: [], history: [], renders: [],
+  font: '', colors: '', rules: '', questions: [], bars: [], instructions: [], history: [], renders: [],
 };
 const SAVE_DELAY = 300;
 const MERGE_WINDOW = 1000;
@@ -106,7 +106,7 @@ export class Editor {
   addBar(type: BarType, start: number, lane: number, text: string): void {
     const id = newId('b', this.state.draft.bars.map((bar) => bar.id));
     const bar: Bar = {
-      id, type, start, lane, text, duration: 2, locked: false,
+      id, type, start, lane, text, material: '', duration: 2, locked: false,
       in: { duration: 0, instruction: '' }, out: { duration: 0, instruction: '' }, instructions: [], history: [],
     };
     this.edit((plot) => ({ ...plot, bars: settleLanes([...plot.bars, bar], [id], POINT_SPAN) }));

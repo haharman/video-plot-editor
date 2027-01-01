@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import type { BarType } from '../core/schema.ts';
-import { useApp, useEditorState, usePlayer } from './context.ts';
+import { isOffLength, useApp, useEditorState, usePlayer } from './context.ts';
 import { Icon } from './icons.tsx';
 import { RATES } from './player.ts';
 import { TYPES } from './Timeline.tsx';
@@ -13,7 +13,7 @@ export function Deck({ onAdd }: { onAdd: (type: BarType) => void }) {
   const time = usePlayer((p) => p.time.toFixed(2));
   const duration = usePlayer((p) => p.duration.toFixed(2));
   const total = usePlayer((p) => p.duration);
-  const offLength = total > 0 && (total < draft.minLength || (draft.maxLength > 0 && total > draft.maxLength));
+  const offLength = isOffLength(draft, total);
   const label = playing ? words.pause : words.play;
   return (
     <div className="deck">

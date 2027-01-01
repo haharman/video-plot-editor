@@ -8,7 +8,7 @@ import type { Editor } from './editor.ts';
 import { jsonName } from './filename.ts';
 import { Header } from './Header.tsx';
 import { WORDS } from './i18n.ts';
-import { Inspector } from './Inspector.tsx';
+import { Inspector, type Tab } from './Inspector.tsx';
 import { RATES, type Player } from './player.ts';
 import { Preview } from './Preview.tsx';
 import { Report } from './Report.tsx';
@@ -42,7 +42,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
   const { editor, player, words } = useApp();
   const { ready, draft, viewing, base, error } = useEditorState();
   const [output, setOutput] = useState(false);
-  const [tab, setTab] = useState<'bar' | 'all'>('bar');
+  const [tab, setTab] = useState<Tab>('bar');
   const wide = useSyncExternalStore(onWide, () => WIDE.matches);
 
   const plot = viewing ?? draft;
@@ -66,6 +66,12 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
   function create(type: BarType, start: number, lane: number) {
     setTab('bar');
     editor.addBar(type, start, lane, words.newName[type]);
+  }
+
+  /** Opens the questions. On a narrow screen the panel may be below the fold. */
+  function ask() {
+    setTab('ask');
+    requestAnimationFrame(() => document.querySelector('.input')?.scrollIntoView({ block: 'nearest' }));
   }
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
@@ -143,7 +149,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
 
   return (
     <div className="app" style={style}>
-      <Header settings={settings} onSettings={onSettings} onView={(version) => void view(version)}
+      <Header settings={settings} onSettings={onSettings} onAsk={ask} onView={(version) => void view(version)}
         onRestore={() => { if (viewing) void view(null).then(() => editor.rewind(viewing)); }} />
       <Preview plot={plot} output={showsOutput && videoPlot ? { video: editor.backend.mediaUrl(render.video), plot: videoPlot } : null} />
       {wide ? (
@@ -167,7 +173,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
           onNudge={(by, split) => onSettings({ timeline: clamp(above(split).height + by, 140, 2000) })} />
       )}
       <Inspector tab={tab} onTab={setTab} />
-      <Report onShow={(bar) => {
+      <Report onAsk={() => { editor.closeReport(); ask(); }} onShow={(bar) => {
         editor.closeReport();
         if (!bar) return setTab('all');
         void (viewing ? view(null) : Promise.resolve()).then(() => {

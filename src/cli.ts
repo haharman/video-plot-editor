@@ -16,12 +16,12 @@ For people
   plot open [dir]           start the editor          [--port 5177]
 
 For the AI
-  plot schema               print the JSON Schema of plot.json
+  plot schema [report]      print the JSON Schema of plot.json, or of the report for "done"
   plot import <file>        check a plot and make it the draft  [--force]
   plot wait                 block until a version is handed over, then exit
   plot diff [v3]            what changed and what is asked      [--json] [--lang en|ja]
   plot show <v3>            print that version's plot exactly as handed over
-  plot done <report.json>   deliver the video and the answers   [--plot edited.json]
+  plot done <report.json>   deliver the video, answers and questions [--plot edited.json]
 
 Every command takes --dir <project> (default: the current folder).`;
 
@@ -101,7 +101,7 @@ async function main(): Promise<void> {
     case 'open':
       return serve(Store.open(argument ?? values.dir ?? '.'));
     case 'schema':
-      return print(z.toJSONSchema(PlotSchema, { io: 'input' }));
+      return print(z.toJSONSchema(argument === 'report' ? ReportSchema : PlotSchema, { io: 'input' }));
     case 'import': {
       const path = required(argument, 'a plot file');
       const { plot } = openStore().import(parsePlot(readText(path), path), values.force);

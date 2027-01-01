@@ -101,3 +101,31 @@ Locked (do not change): a`,
   );
   expect(formatDiff(diffPlots(null, target), 'ja')).toMatch(/^v3 （最初の版|^v3 \(最初の版/);
 });
+
+test('tells the AI the answers, what was sent back, and the rules in full', () => {
+  const again = { text: 'Closer', response: 'Zoomed 10%', version: 1 };
+  const before = plot({ version: 1, bars: [{ id: 'a', type: 'video', text: 'Title', start: 0, duration: 2 }] });
+  const after = plot({
+    version: 2, font: 'Noto Sans JP', colors: 'headings #ffcc00', rules: 'Short subtitles\n\nNo red',
+    bars: [{ id: 'a', type: 'video', text: 'Title', material: 'clips/a.mp4', start: 0, duration: 2, instructions: [{ id: 'i1', text: 'Still too far', again }] }],
+    questions: [
+      { id: 'q1', text: 'Which music?', bar: 'a', options: ['Piano'], assumed: 'None', answer: 'Piano' },
+      { id: 'q2', text: 'Show the URL?', assumed: 'Yes' },
+    ],
+  });
+  const text = formatDiff(diffPlots(before, after));
+  expect(text).toContain('- a video "Title": material "" -> "clips/a.mp4"');
+  expect(text).toContain('- i1 (a video "Title"): Still too far [again: "Closer", v1 answered "Zoomed 10%"]');
+  expect(text).toContain(`Answers to your questions
+- q1 (a video "Title"): Which music? -> "Piano" (you assumed "None")
+
+Not answered (keep to what you assumed)
+- q2 (whole video): Show the URL? (you assumed "Yes")
+
+Rules (for every version)
+- font: Noto Sans JP
+- colors: headings #ffcc00
+- Short subtitles
+- No red
+`);
+});

@@ -1,5 +1,5 @@
 import { createContext, use, useSyncExternalStore } from 'react';
-import type { Bar } from '../core/schema.ts';
+import type { Bar, Plot } from '../core/schema.ts';
 import type { Editor, EditorState } from './editor.ts';
 import type { Words } from './i18n.ts';
 import type { Player } from './player.ts';
@@ -25,6 +25,10 @@ export function usePlayer<T extends string | number | boolean>(pick: (player: Pl
   const { player } = useApp();
   return useSyncExternalStore(player.subscribe, () => pick(player));
 }
+
+export const openQuestions = (plot: Plot): number => plot.questions.filter((question) => question.answer === undefined).length;
+
+export const isOffLength = ({ minLength, maxLength }: Plot, total: number): boolean => total > 0 && (total < minLength || (maxLength > 0 && total > maxLength));
 
 export const barLabel = (bar: Bar, words: Words): string =>
   bar.text.trim().split('\n')[0] || bar.instructions[0]?.text || bar.history.at(-1)?.text || words.type[bar.type];

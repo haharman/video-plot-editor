@@ -1,9 +1,10 @@
 import { frameFor } from './frame.ts';
-import { roundTime, type Bar, type Instruction, type Plot, type Quality } from './schema.ts';
+import { roundTime, type Bar, type Instruction, type Plot, type Quality, type Question } from './schema.ts';
 import { endOf } from './timeline.ts';
 
-const BAR_FIELDS = ['text', 'start', 'duration'] as const;
-const SETTING_FIELDS = ['title', 'fps', 'width', 'height', 'minLength', 'maxLength'] as const;
+const BAR_FIELDS = ['text', 'material', 'start', 'duration'] as const;
+const SETTING_FIELDS = ['title', 'fps', 'width', 'height', 'minLength', 'maxLength', 'font', 'colors', 'rules'] as const;
+const RULE_FIELDS = ['font', 'colors', 'rules'] as const;
 
 export interface FieldChange {
   field: string;
@@ -44,6 +45,10 @@ export interface PlotDiff {
   changed: { bar: Bar; changes: FieldChange[] }[];
   shifts: Shift[];
   instructions: OpenInstruction[];
+  /** The AI's earlier questions, answered or not. */
+  questions: { question: Question; bar?: Bar }[];
+  /** What holds for every version, given in full each time. */
+  rules: Record<(typeof RULE_FIELDS)[number], string>;
   unchanged: number;
   locked: string[];
 }
@@ -134,6 +139,11 @@ export function diffPlots(base: Plot | null, target: Plot): PlotDiff {
     changed,
     shifts,
     instructions: openInstructions(target),
+    questions: target.questions.map((question) => {
+      const bar = target.bars.find((item) => item.id === question.bar);
+      return { question, ...(bar && { bar }) };
+    }),
+    rules: { font: target.font, colors: target.colors, rules: target.rules },
     unchanged: survivors.filter((item) => item.changes.length === 0).length,
     locked: target.bars.filter((bar) => bar.locked).map((bar) => bar.id),
   };
@@ -150,6 +160,8 @@ const WORDS = {
     render: 'Render', draft: 'draft', final: 'final',
     changes: 'Changes', instructions: 'Instructions', none: 'none',
     video: 'video', subtitle: 'subtitle', audio: 'audio', instruction: 'instruction',
+    answers: 'Answers to your questions', open: 'Not answered (keep to what you assumed)', assumed: 'you assumed',
+    rules: 'Rules (for every version)', again: 'again', answered: 'answered', material: 'material',
     added: 'added', removed: 'removed', global: 'whole video', blocked: 'blocked in',
     unchanged: (n: number) => `Unchanged: ${n} bar(s)`,
     locked: 'Locked (do not change)',
@@ -161,6 +173,8 @@ const WORDS = {
     render: '書き出し', draft: '下書き', final: '本番',
     changes: '変更', instructions: '指示', none: 'なし',
     video: '映像', subtitle: '字幕', audio: '音', instruction: '指示',
+    answers: '質問への答え', open: '未回答（仮の答えのまま進める）', assumed: '仮の答え',
+    rules: '決まり（毎回守る）', again: 'やり直し', answered: '返答', material: '素材',
     added: '追加', removed: '削除', global: '全体', blocked: '対応不可',
     unchanged: (n: number) => `変更なし: ${n}本`,
     locked: '確定済み（変更禁止）',
@@ -184,7 +198,7 @@ export function formatDiff(diff: PlotDiff, lang: Lang = 'en'): string {
     ...diff.settings.map((change) => `- ${fields([change])}`),
     ...diff.shifts.map((s) => `- ${w.shift(s.ids.length, s.ids.join(', '), s.from)}: ${s.delta > 0 ? '+' : '-'}${sec(Math.abs(s.delta))}`),
     ...diff.changed.map(({ bar, changes: list }) => `- ${label(bar)}: ${fields(list)}`),
-    ...diff.added.map((bar) => `- ${label(bar, bar.text)}: ${w.added} (${range(bar)})`),
+    ...diff.added.map((bar) => `- ${label(bar, bar.text)}: ${w.added} (${range(bar)})${bar.material && `, ${w.material} ${JSON.stringify(bar.material)}`}`),
     ...diff.removed.map((bar) => `- ${label(bar)}: ${w.removed} (${range(bar)})`),
   ];
   const instructions = diff.instructions.map(({ instruction, scope, bar }) => {
@@ -192,8 +206,13 @@ export function formatDiff(diff: PlotDiff, lang: Lang = 'en'): string {
     const blocked = instruction.blocked
       ? ` [${w.blocked} v${instruction.blocked.version}: ${instruction.blocked.reason}]`
       : '';
-    return `- ${instruction.id} (${where}): ${instruction.text}${blocked}`;
+    const { again } = instruction;
+    const before = again ? ` [${w.again}: ${JSON.stringify(again.text)}, v${again.version} ${w.answered} ${JSON.stringify(again.response)}]` : '';
+    return `- ${instruction.id} (${where}): ${instruction.text}${before}${blocked}`;
   });
+  const question = ({ question: { id, text, at, assumed, answer }, bar }: PlotDiff['questions'][number]) =>
+    `- ${id} (${bar ? label(bar) : at === undefined ? w.global : sec(at)}): ${text}${answer === undefined ? '' : ` -> ${JSON.stringify(answer)}`} (${w.assumed} ${JSON.stringify(assumed)})`;
+  const section = (title: string, list: string[]) => (list.length ? [title, ...list, ''] : []);
 
   const size = (target: Target) => `${w[target.quality]} ${target.width}x${target.height}`;
   const { render } = diff;
@@ -203,6 +222,12 @@ export function formatDiff(diff: PlotDiff, lang: Lang = 'en'): string {
     : [`v${diff.base} -> v${diff.target}`, '', w.changes, ...(changes.length ? changes : [`- ${w.none}`])];
   if (render) lines.splice(1, 0, `${w.render}: ${size(render)}${resized}`);
   lines.push('', w.instructions, ...(instructions.length ? instructions : [`- ${w.none}`]), '');
+  lines.push(
+    ...section(w.answers, diff.questions.filter((item) => item.question.answer !== undefined).map(question)),
+    ...section(w.open, diff.questions.filter((item) => item.question.answer === undefined).map(question)),
+    ...section(w.rules, RULE_FIELDS.flatMap((field) =>
+      diff.rules[field].split('\n').filter((line) => line.trim()).map((line) => `- ${field === 'rules' ? '' : `${field}: `}${line.trim()}`))),
+  );
   if (diff.base !== null) lines.push(w.unchanged(diff.unchanged));
   if (diff.locked.length) lines.push(`${w.locked}: ${diff.locked.join(', ')}`);
   return lines.join('\n').trimEnd();

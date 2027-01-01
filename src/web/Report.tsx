@@ -3,13 +3,13 @@ import type { Bar } from '../core/schema.ts';
 import { reportRows, type ReportRow } from '../core/report.ts';
 import { endOf, totalDuration } from '../core/timeline.ts';
 import { gridFor } from '../core/view.ts';
-import { barLabel, useApp, useEditorState } from './context.ts';
+import { barLabel, openQuestions, useApp, useEditorState } from './context.ts';
 import { Icon, type IconName } from './icons.tsx';
 
 const ITEM_ICONS = { done: 'check', blocked: 'warning', proposal: 'instruction' } as const satisfies Record<string, IconName>;
 
 /** Shown when the AI delivers a version: every change as before and after on one shared time scale. */
-export function Report({ onShow }: { onShow: (bar: Bar | undefined) => void }) {
+export function Report({ onShow, onAsk }: { onShow: (bar: Bar | undefined) => void; onAsk: () => void }) {
   const { editor, words } = useApp();
   const { report, draft } = useEditorState();
   useEffect(() => {
@@ -21,6 +21,7 @@ export function Report({ onShow }: { onShow: (bar: Bar | undefined) => void }) {
   if (!report) return null;
 
   const { before, after } = report;
+  const open = openQuestions(draft);
   const rows = reportRows(before, after, draft);
   const note = after.renders.find((render) => render.version === after.version)?.note;
   const total = Math.max(1, totalDuration(after.bars), before ? totalDuration(before.bars) : 0);
@@ -43,6 +44,7 @@ export function Report({ onShow }: { onShow: (bar: Bar | undefined) => void }) {
         <button className="tool" aria-label={words.dismiss} title={words.dismiss} onClick={editor.closeReport}><Icon name="close" size={13} /></button>
       </div>
       {note && <p className="note">{note}</p>}
+      {open > 0 && <button className="to-questions" onClick={onAsk}><Icon name="bell" size={14} />{words.questions(open)}</button>}
       {rows.length === 0 ? <p className="note">{words.noChanges}</p> : (
         <div className="report-rows">
           <div className="report-scale"><span>{before && <><i className="key was" />V{before.version}</>}<i className="key now" />V{after.version}</span>
