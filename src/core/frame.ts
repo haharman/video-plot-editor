@@ -14,7 +14,7 @@ interface Framed { width: number; height: number; draftSize: number }
 /** The size to render at. A draft is never larger than the finished video. */
 export function frameFor({ width, height, draftSize }: Framed, quality: Quality = 'final'): { width: number; height: number } {
   const factor = draftSize / Math.min(width, height);
-  return quality === 'final' || factor >= 1 ? { width, height } : { width: even(width * factor), height: even(height * factor) };
+  return quality !== 'draft' || factor >= 1 ? { width, height } : { width: even(width * factor), height: even(height * factor) };
 }
 
 /** Draft sizes to choose from, largest first, with the present one among them. */

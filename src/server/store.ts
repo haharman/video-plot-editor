@@ -6,7 +6,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import { diffHanded, diffPlots, type PlotDiff } from '../core/diff.ts';
 import { checkReport, importPlot, mergeResult, ReportError, resultPlot } from '../core/merge.ts';
-import { PlotSchema, type Plot, type Quality, type Report } from '../core/schema.ts';
+import { newestVideo, PlotSchema, type Plot, type Quality, type Report } from '../core/schema.ts';
 import type { AiStatus } from '../core/status.ts';
 import { Git } from './git.ts';
 
@@ -135,10 +135,14 @@ export class Store {
     throw new StoreError(`There is no v${version}.`);
   }
 
-  /** Compares with the plot behind the newest video older than the target. Without a version, compares the draft. */
+  /**
+   * Without a version, compares the draft with the newest finished version. A version to be filmed is compared with
+   * the newest one that has a video: what happened to the plot since then is not in any video yet.
+   */
   diff(version?: number): PlotDiff {
     const target = version === undefined ? this.readDraft().plot : this.readVersion(this.handed(version));
-    const base = this.versions().finished.filter((v) => v < target.version).at(-1);
+    const filmed = version !== undefined && target.quality !== 'plot';
+    const base = this.versions().finished.findLast((v) => v < target.version && (!filmed || newestVideo(this.readFinished(v))?.version === v));
     return (version === undefined ? diffPlots : diffHanded)(base === undefined ? null : this.readFinished(base), target);
   }
 
@@ -166,7 +170,7 @@ export class Store {
     });
   }
 
-  /** Fixes the draft as a version, to be rendered small (`draft`) or in full (`final`). */
+  /** Fixes the draft as a version, and says what is to be made of it. */
   handOff(quality: Quality = 'final', revision?: string): State {
     return this.locked(() => {
       const current = this.readDraft();
@@ -202,8 +206,8 @@ export class Store {
       const pending = this.pending();
       if (pending === null) throw new StoreError('No version is waiting for a result. It may have been taken back.');
       const handed = this.readVersion(handedTag(pending));
-      const video = relative(this.dir, this.media(report.video)).split(sep).join('/');
-      const checked = { ...report, video };
+      const video = report.video && relative(this.dir, this.media(report.video)).split(sep).join('/');
+      const checked = { ...report, ...(video && { video }) };
       try {
         checkReport(handed, checked);
       } catch (error) {
@@ -212,7 +216,7 @@ export class Store {
       }
       const { plot: draft } = this.readDraft();
       const merged = PlotSchema.parse(mergeResult(handed, draft, checked));
-      this.commit(PlotSchema.parse(resultPlot(handed, checked)), `plot v${pending}: video from the AI`, resultTag(pending));
+      this.commit(PlotSchema.parse(resultPlot(handed, checked)), `plot v${pending}: ${video ? 'video' : 'plot'} from the AI`, resultTag(pending));
       this.write(merged);
       rmSync(this.signal, { force: true });
       rmSync(this.receipt, { force: true });

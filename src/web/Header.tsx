@@ -27,7 +27,7 @@ interface Props {
 
 export function Header({ settings, onSettings, onView, onRestore, onOpen }: Props) {
   const { editor, words } = useApp();
-  const { draft, viewing, pending, base, ai, unsaved } = useEditorState();
+  const { draft, viewing, pending, pendingPlot, base, ai, unsaved } = useEditorState();
   const open = openQuestions(draft);
   const [sending, setSending] = useState<'busy' | 'leaving' | null>(null);
   /** Set for a moment after the prompt was copied: whether it worked. */
@@ -37,12 +37,12 @@ export function Header({ settings, onSettings, onView, onRestore, onOpen }: Prop
     const timer = setTimeout(() => setCopied(null), COPIED_MS);
     return () => clearTimeout(timer);
   }, [copied]);
-  const copyPrompt = (version: number) => copyText(words.prompt(version, `${ai.command} diff v${version} --dir "${ai.dir}"`));
+  const copyPrompt = (version: number, quality?: Quality) => copyText(words.prompt(version, quality === 'plot', `${ai.command} diff v${version} --dir "${ai.dir}"`));
 
   const send = async (quality: Quality) => {
     setSending('busy');
     // Browsers let a page copy only right after the click, so this does not wait for the version.
-    const [worked] = await Promise.all([copyPrompt(draft.version), editor.handOff(quality), pause(BUSY_MS)]);
+    const [worked] = await Promise.all([copyPrompt(draft.version, quality), editor.handOff(quality), pause(BUSY_MS)]);
     if (editor.getState().pending !== null) {
       setCopied(worked);
       setSending('leaving');
@@ -70,7 +70,7 @@ export function Header({ settings, onSettings, onView, onRestore, onOpen }: Prop
         <button className="send" title={words.restoreHint(viewing.version, draft.version)} onClick={onRestore}><Icon name="rewind" size={13} />{words.restore}</button>
       ) : (
         <>
-          <AiPanel copied={copied} onCopy={(version) => void copyPrompt(version).then(setCopied)} />
+          <AiPanel copied={copied} onCopy={(version) => void copyPrompt(version, pendingPlot?.quality).then(setCopied)} />
           {(pending === null || sending) && <HandOver sending={sending} onSend={(quality) => void send(quality)} />}
         </>
       )}

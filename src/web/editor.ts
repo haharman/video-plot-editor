@@ -1,5 +1,5 @@
 import { importPlot, rebase } from '../core/merge.ts';
-import { newId, type Bar, type BarType, type Plot, type Quality } from '../core/schema.ts';
+import { newestVideo, newId, type Bar, type BarType, type Plot, type Quality } from '../core/schema.ts';
 import { POINT_SPAN, settleLanes } from '../core/timeline.ts';
 import type { AiStatus } from '../core/status.ts';
 import { StaleSave, type Backend, type RemoteState } from './backend.ts';
@@ -10,8 +10,10 @@ export interface EditorState {
   /** The version the AI is working on, and the plot it got. */
   pending: number | null;
   pendingPlot: Plot | null;
-  /** The plot behind the newest video. Changes are shown against it. */
+  /** The newest version from the AI. Changes are shown against it. */
   base: Plot | null;
+  /** The newest version with a video. Older than `base` when only the plot was revised since. */
+  filmed: Plot | null;
   /** A past version being looked at. null: the draft. */
   viewing: Plot | null;
   /** The version that just arrived, until its release notes have been seen. */
@@ -29,13 +31,15 @@ const EMPTY: Plot = {
   schemaVersion: 1, title: '', version: 1, fps: 30, width: 1920, height: 1080, draftSize: 540, minLength: 0, maxLength: 0,
   font: '', colors: '', rules: '', questions: [], bars: [], instructions: [], history: [], renders: [],
 };
+/** Seconds a new bar lasts when nothing says otherwise. */
+export const NEW_LENGTH = 2;
 const SAVE_DELAY = 300;
 const MERGE_WINDOW = 1000;
 
 /** Holds the draft, saves it, and folds in what happens elsewhere. */
 export class Editor {
   state: EditorState = {
-    ready: false, draft: EMPTY, pending: null, pendingPlot: null, base: null, viewing: null, arrived: null,
+    ready: false, draft: EMPTY, pending: null, pendingPlot: null, base: null, filmed: null, viewing: null, arrived: null,
     selection: [], canUndo: false, canRedo: false, error: null, unsaved: false, ai: { waiting: false, handed: null, read: null, command: '', dir: '' },
   };
   readonly backend: Backend;
@@ -109,7 +113,7 @@ export class Editor {
     this.edit((plot) => ({ ...plot, bars: plot.bars.map((bar) => (ids.includes(bar.id) ? { ...bar, locked } : bar)) }));
   }
 
-  addBar(type: BarType, start: number, lane: number, text: string, duration = 2): void {
+  addBar(type: BarType, start: number, lane: number, text: string, duration = NEW_LENGTH): void {
     const id = newId('b', this.state.draft.bars.map((bar) => bar.id));
     const bar: Bar = {
       id, type, start, lane, text, material: '', duration, locked: false,
@@ -242,8 +246,9 @@ export class Editor {
       if (dirty) this.replace(next);
     }
     const newest = Math.max(0, ...remote.plot.renders.map((render) => render.version));
-    const [base, pendingPlot] = await Promise.all([
-      newest === 0 ? null : this.state.base?.version === newest ? this.state.base : this.backend.version(newest),
+    const [base, filmed, pendingPlot] = await Promise.all([
+      this.finished(newest),
+      this.finished(newestVideo(remote.plot)?.version ?? 0),
       remote.pending === null ? null : this.backend.version(remote.pending),
     ]);
     const arrived = this.state.ready && base !== null && base.version > (this.state.base?.version ?? 0);
@@ -251,7 +256,13 @@ export class Editor {
     // The version on screen may have got its video just now, or been taken back.
     if (viewing && viewing.version === base?.version) viewing = base;
     else if (viewing && viewing.version >= remote.plot.version) viewing = null;
-    this.set({ ready: true, pending: remote.pending, base, pendingPlot, viewing, error: null, ...(arrived && { arrived: base.version }) });
+    this.set({ ready: true, pending: remote.pending, base, filmed, pendingPlot, viewing, error: null, ...(arrived && { arrived: base.version }) });
+  }
+
+  /** A finished version never changes, so one already here is not loaded again. 0: none. */
+  private finished(version: number): Plot | null | Promise<Plot> {
+    const { base, filmed } = this.state;
+    return version === 0 ? null : [base, filmed].find((plot) => plot?.version === version) ?? this.backend.version(version);
   }
 
   private set(change: Partial<EditorState>): void {

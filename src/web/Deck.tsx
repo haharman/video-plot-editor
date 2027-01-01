@@ -1,13 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { roundTime, type BarType } from '../core/schema.ts';
 import { isOffLength, useApp, useEditorState, usePlayer } from './context.ts';
+import { NEW_LENGTH } from './editor.ts';
 import { Icon } from './icons.tsx';
 import { RATES } from './player.ts';
 import { TYPES, type Mark } from './Timeline.tsx';
 
-/** A shorter press adds a point, a longer one a range. */
+/** A shorter press adds a bar of the usual length, a longer one what was played meanwhile. */
 const TAP_MS = 200;
 const SHORTEST = 0.1;
+/** An instruction is about a moment until it is stretched. */
+const tapped = (type: BarType) => (type === 'instruction' ? 0 : NEW_LENGTH);
 
 interface AddProps {
   onAdd: (type: BarType, start: number, duration: number) => void;
@@ -45,7 +48,7 @@ export function Deck({ loop, onLoop, onAdd, onMark }: Props) {
   );
 }
 
-/** A tap adds a point at the playhead. Held, it plays until it is let go, and adds what was played as a range. */
+/** A tap adds a bar at the playhead. Held, it plays until it is let go, and adds what was played as a range. */
 function Add({ type, disabled, onAdd, onMark }: AddProps & { type: BarType; disabled: boolean }) {
   const { player, words } = useApp();
   const press = useRef<{ start: number; wasPlaying: boolean; held: boolean; timer: number } | null>(null);
@@ -57,7 +60,7 @@ function Add({ type, disabled, onAdd, onMark }: AddProps & { type: BarType; disa
     // Pausing first settles where the video really is.
     player.closeEnd(current.wasPlaying);
     onMark(null);
-    if (add) onAdd(type, current.start, current.held ? roundTime(Math.max(SHORTEST, player.time - current.start)) : 0);
+    if (add) onAdd(type, current.start, current.held ? roundTime(Math.max(SHORTEST, player.time - current.start)) : tapped(type));
   };
   useEffect(() => () => end(false), []);
   return (
@@ -79,7 +82,7 @@ function Add({ type, disabled, onAdd, onMark }: AddProps & { type: BarType; disa
       onLostPointerCapture={() => end(true)}
       onContextMenu={(e) => e.preventDefault()}
       // The keyboard has no press to measure.
-      onClick={(e) => { if (e.detail === 0) onAdd(type, roundTime(player.time), 0); }}>
+      onClick={(e) => { if (e.detail === 0) onAdd(type, roundTime(player.time), tapped(type)); }}>
       <i className={`kind ${type}`}><Icon name="plus" size={9} /><Icon name={type} size={14} /></i><span>{words.type[type]}</span>
     </button>
   );

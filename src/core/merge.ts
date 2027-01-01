@@ -11,9 +11,14 @@ export function checkReport(handed: Plot, report: Report): void {
   if (report.version !== handed.version) {
     throw new ReportError(`The report is for v${report.version}, but v${handed.version} was handed over.`);
   }
+  const plotOnly = handed.quality === 'plot';
+  if (plotOnly && report.video) throw new ReportError(`Only the plot of v${handed.version} is asked for. Leave out the video.`);
+  if (plotOnly && !report.plot) throw new ReportError(`The revised plot of v${handed.version} is missing. Add it with --plot <file>.`);
+  if (!plotOnly && !report.video) throw new ReportError('The report has no video.');
   const open = new Set([handed, ...handed.bars].flatMap((owner) => owner.instructions.map((item) => item.id)));
   const answered = new Set<string>();
-  for (const { id } of report.responses) {
+  for (const { id, status } of report.responses) {
+    if (status === 'later' && !plotOnly) throw new ReportError(`"${id}": "later" is only for versions without a video. Use "blocked".`);
     if (!open.has(id)) throw new ReportError(`Unknown instruction "${id}".`);
     if (answered.has(id)) throw new ReportError(`Instruction "${id}" is answered twice.`);
     answered.add(id);
@@ -48,7 +53,7 @@ function answer(handed: Owner, current: Owner, report: Report): Owner {
   let instructions = current.instructions;
   for (const asked of handed.instructions) {
     const response = responses.get(asked.id);
-    if (!response) continue;
+    if (!response || response.status === 'later') continue;
     const now = instructions.find((item) => item.id === asked.id);
     if (response.status === 'blocked') {
       const blocked = { version: report.version, reason: response.response };
@@ -88,7 +93,7 @@ function settleQuestions(handed: Plot, plot: Plot, report: Report, renamed = new
   };
 }
 
-/** The plot the finished video was made from: the handed version plus the AI's own edits. */
+/** The plot as finished by the AI, which its video shows: the handed version plus the AI's own edits. */
 export function resultPlot(handed: Plot, report: Report): Plot {
   const original = new Map(handed.bars.map((bar) => [bar.id, bar]));
   const bars = (report.plot?.bars ?? handed.bars).map((bar): Bar => {
@@ -102,7 +107,7 @@ export function resultPlot(handed: Plot, report: Report): Plot {
     bars,
     renders: [
       ...handed.renders.filter((render) => render.version !== report.version),
-      { version: report.version, video: report.video, note: report.note, quality: handed.quality },
+      { version: report.version, ...(report.video && { video: report.video }), note: report.note, quality: handed.quality },
     ],
   }, report);
 }

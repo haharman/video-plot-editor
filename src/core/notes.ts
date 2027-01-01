@@ -2,10 +2,11 @@ import { diffPlots, type FieldChange } from './diff.ts';
 import { roundTime, type Bar, type HistoryEntry, type Plot } from './schema.ts';
 import { endOf, totalDuration } from './timeline.ts';
 
-/** One thing to know about a new video. */
+/** One thing to know about a new version. */
 export interface Note {
   key: string;
-  kind: 'done' | 'blocked' | 'added' | 'removed' | 'changed' | 'moved' | 'proposal';
+  /** `later`: still open, to be done once a video is made. */
+  kind: 'done' | 'later' | 'blocked' | 'added' | 'removed' | 'changed' | 'moved' | 'proposal';
   /** The bars it is about, as they are in the new video, or as they were for `removed`. Empty for the whole video. */
   bars: Bar[];
   /** What was asked for. */
@@ -39,6 +40,9 @@ export function releaseNotes(handed: Plot | null, after: Plot, draft: Plot): Rel
   const owners: [Plot | Bar, Bar[]][] = [[after, []], ...[...after.bars].sort(byStart).map((bar): [Bar, Bar[]] => [bar, [bar]])];
   const blocked = owners.flatMap(([owner, bars]) => owner.instructions.flatMap((item) =>
     item.blocked?.version === version ? [note(item.id, 'blocked', bars, { text: item.text, reply: item.blocked.reason })] : []));
+  const later = after.quality !== 'plot' ? [] : owners.flatMap(([owner, bars]) => owner.instructions
+    .filter((item) => item.blocked?.version !== version)
+    .map((item) => note(item.id, 'later', bars, { text: item.text || item.again?.text || '' })));
   const done = owners.flatMap(([owner, bars]) => owner.history
     .filter((entry) => entry.version === version && entry.kind === 'instruction')
     .map((entry) => note(entry.id, 'done', bars, { text: entry.text, reply: entry.response })));
@@ -62,7 +66,7 @@ export function releaseNotes(handed: Plot | null, after: Plot, draft: Plot): Rel
   const proposals = draft.bars.flatMap((bar) => bar.history
     .filter((entry) => entry.version === version && canAdopt(entry))
     .map((entry) => note(entry.id, 'proposal', [now.get(bar.id) ?? bar], { changes: patchChanges(bar, entry.patch) })));
-  return { answers: [...blocked, ...done], changes, proposals };
+  return { answers: [...blocked, ...later, ...done], changes, proposals };
 }
 
 export const canAdopt = (entry: HistoryEntry): boolean => entry.patch !== undefined || entry.remove === true;

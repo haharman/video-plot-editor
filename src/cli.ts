@@ -21,7 +21,7 @@ For the AI
   plot import <file>        check a plot and make it the draft  [--force]
   plot diff [v3]            what changed, what is asked and how to deliver  [--json] [--lang en|ja]
   plot show <v3>            print that version's plot exactly as handed over
-  plot done <report.json>   deliver the video, answers and questions, then wait like "wait"
+  plot done <report.json>   deliver the result, answers and questions, then wait like "wait"
                             [--plot edited.json] [--once: do not wait]
   plot wait                 block until a version is handed over, then exit
 
@@ -137,9 +137,9 @@ async function main(): Promise<void> {
       return print(openStore().handedPlot(versionNumber(required(argument, 'a version'))));
     case 'done': {
       const store = openStore();
-      // The guide names it from the project folder, and the AI may be anywhere.
-      const given = required(argument, 'a report file');
-      const path = existsSync(given) ? resolve(given) : resolve(store.dir, given);
+      // The guide names files from the project folder, and the AI may be anywhere.
+      const find = (given: string) => (existsSync(given) ? resolve(given) : resolve(store.dir, given));
+      const path = find(required(argument, 'a report file'));
       let data: unknown;
       try {
         data = JSON.parse(readText(path));
@@ -149,7 +149,7 @@ async function main(): Promise<void> {
       }
       const report = ReportSchema.safeParse(data);
       if (!report.success) throw new StoreError(`${path} is not a valid report:\n${z.prettifyError(report.error)}`);
-      const plot = values.plot ? parsePlot(readText(values.plot), values.plot) : report.data.plot;
+      const plot = values.plot ? parsePlot(readText(find(values.plot)), values.plot) : report.data.plot;
       store.finish({ ...report.data, plot });
       print(`v${report.data.version} delivered.`);
       return values.once ? undefined : waitForHandoff(store);

@@ -6,7 +6,7 @@ import { barLabel, isOffLength, openQuestions, useApp, useEditorState } from './
 import { Dropdown } from './Dropdown.tsx';
 import { Icon } from './icons.tsx';
 
-const QUALITIES = ['draft', 'final'] as const;
+const QUALITIES = ['plot', 'draft', 'final'] as const;
 
 /** Hands the draft to the AI, after a look at what it will be told. */
 export function HandOver({ sending, onSend }: { sending: 'busy' | 'leaving' | null; onSend: (quality: Quality) => void }) {
@@ -22,7 +22,7 @@ export function HandOver({ sending, onSend }: { sending: 'busy' | 'leaving' | nu
             const { width, height } = frameFor(draft, quality);
             return (
               <button key={quality} className="row" role="menuitem" onClick={() => { close(); onSend(quality); }}>
-                <span>{words.quality[quality]}</span><small>{width} × {height} px</small>
+                <span>{words.quality[quality]}</span>{quality !== 'plot' && <small>{width} × {height} px</small>}
               </button>
             );
           })}

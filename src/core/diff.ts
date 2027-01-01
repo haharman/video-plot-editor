@@ -26,7 +26,7 @@ export interface OpenInstruction {
   bar?: Bar;
 }
 
-/** What size to render at. */
+/** What is asked for, and the size to render at. */
 export interface Target {
   quality: Quality;
   width: number;
@@ -157,7 +157,7 @@ export type Lang = 'en' | 'ja';
 const WORDS = {
   en: {
     first: 'first version: nothing to compare with, read the whole plot',
-    render: 'Render', draft: 'draft', final: 'final',
+    render: 'Render', plot: 'nothing, only revise the plot', draft: 'draft', final: 'final',
     changes: 'Changes', instructions: 'Instructions', none: 'none',
     video: 'video', subtitle: 'subtitle', audio: 'audio', instruction: 'instruction',
     answers: 'Answers to your questions', open: 'Not answered (keep to what you assumed)', assumed: 'you assumed',
@@ -170,7 +170,7 @@ const WORDS = {
   },
   ja: {
     first: '最初の版: 比較対象なし。プロット全体を読むこと',
-    render: '書き出し', draft: '下書き', final: '本番',
+    render: '書き出し', plot: 'なし。プロットの修正のみ', draft: '下書き', final: '本番',
     changes: '変更', instructions: '指示', none: 'なし',
     video: '映像', subtitle: '字幕', audio: '音', instruction: '指示',
     answers: '質問への答え', open: '未回答（仮の答えのまま進める）', assumed: '仮の答え',
@@ -214,9 +214,9 @@ export function formatDiff(diff: PlotDiff, lang: Lang = 'en'): string {
     `- ${id} (${bar ? label(bar) : at === undefined ? w.global : sec(at)}): ${text}${answer === undefined ? '' : ` -> ${JSON.stringify(answer)}`} (${w.assumed} ${JSON.stringify(assumed)})`;
   const section = (title: string, list: string[]) => (list.length ? [title, ...list, ''] : []);
 
-  const size = (target: Target) => `${w[target.quality]} ${target.width}x${target.height}`;
+  const size = (target: Target) => (target.quality === 'plot' ? w.plot : `${w[target.quality]} ${target.width}x${target.height}`);
   const { render } = diff;
-  const resized = render?.before && size(render.before) !== size(render) ? ` (v${diff.base}: ${size(render.before)})` : '';
+  const resized = render?.before && render.quality !== 'plot' && size(render.before) !== size(render) ? ` (v${diff.base}: ${size(render.before)})` : '';
   const lines = diff.base === null
     ? [`v${diff.target} (${w.first})`]
     : [`v${diff.base} -> v${diff.target}`, '', w.changes, ...(changes.length ? changes : [`- ${w.none}`])];

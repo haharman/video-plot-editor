@@ -53,7 +53,7 @@ const typing = (target: EventTarget | null) => target instanceof HTMLElement && 
 
 function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (change: Partial<Settings>) => void }) {
   const { editor, player, words } = useApp();
-  const { ready, draft, viewing, base, error, arrived } = useEditorState();
+  const { ready, draft, viewing, filmed, error, arrived } = useEditorState();
   const [output, setOutput] = useState(false);
   /** The panels last opened, the newest first. */
   const [recent, setRecent] = useState<Tab[]>([...TABS]);
@@ -69,9 +69,9 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
   const arranged = useRef<boolean>(undefined);
 
   const plot = viewing ?? draft;
-  const videoPlot = viewing ?? base;
-  const render = videoPlot && draft.renders.find((item) => item.version === videoPlot.version);
-  const showsOutput = output && !!render;
+  const videoPlot = viewing ?? filmed;
+  const video = videoPlot && draft.renders.find((item) => item.version === videoPlot.version)?.video;
+  const showsOutput = output && !!video;
   const total = totalDuration(plot.bars);
   useEffect(() => player.setDuration(total), [player, total]);
   useEffect(() => void (player.loop = settings.loop), [player, settings.loop]);
@@ -116,7 +116,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
         break;
       case 'Tab':
         // Shift+Tab and Tab inside the panels still move the focus.
-        if (!onControl && !e.shiftKey && render) act(() => setOutput(!output));
+        if (!onControl && !e.shiftKey && video) act(() => setOutput(!output));
         break;
       case 'Delete':
       case 'Backspace':
@@ -183,7 +183,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
       {settings.theme === 'glass' && <Glass />}
       <Header settings={settings} onSettings={onSettings} onOpen={open} onView={(version) => void view(version)}
         onRestore={() => { if (viewing) void view(null).then(() => editor.rewind(viewing)); }} />
-      <Preview plot={plot} onClick={() => open('all')} output={showsOutput && videoPlot ? { video: editor.backend.mediaUrl(render.video), plot: videoPlot } : null}
+      <Preview plot={plot} onClick={() => open('all')} output={showsOutput && videoPlot ? { video: editor.backend.mediaUrl(video), plot: videoPlot } : null}
         clip={showsNotes && notedVideo ? { video: editor.backend.mediaUrl(notedVideo), range } : null} />
       {beside ? (
         <>

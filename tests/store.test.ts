@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { formatDiff, hasContentChanges } from '../src/core/diff.ts';
 import { formatGuide } from '../src/core/guide.ts';
+import { releaseNotes } from '../src/core/notes.ts';
 import { ReportSchema } from '../src/core/schema.ts';
 import { createPlotServer } from '../src/server/server.ts';
 import { StaleError, Store } from '../src/server/store.ts';
@@ -164,6 +165,42 @@ test('the guide that comes with the diff leads to a report that is accepted', ()
 
   store.handOff();
   expect(formatGuide(store.handedPlot(2), command)).toContain('Apply only the above to renders/v1.mp4.');
+});
+
+test('a version can ask for a revised plot only, and the next video catches up with all of it', () => {
+  const command = (args: string) => `plot ${args}`;
+  store.import(first());
+  store.handOff('draft');
+  store.finish(report(1, answered));
+  const { plot: draft, revision } = store.state();
+  const bars = draft.bars.map((bar) => (bar.id === 'a' ? { ...bar, instructions: [{ id: 'i2', text: 'Split it' }, { id: 'i3', text: 'Brighter' }] } : bar));
+  store.save({ ...draft, bars }, revision);
+  store.handOff('plot');
+  expect(formatDiff(store.diff(2))).toContain('\nRender: nothing, only revise the plot\n');
+
+  const guide = formatGuide(store.handedPlot(2), command);
+  expect(guide).toContain('Make no video');
+  const example = JSON.parse(guide.split('\n').find((line) => line.startsWith('{'))!);
+  expect(example).not.toHaveProperty('video');
+  const edited = store.handedPlot(2);
+  const revised = { ...edited, bars: edited.bars.map((bar) => (bar.id === 'a' ? { ...bar, duration: 1 } : bar)) };
+  const reply = { version: 2, responses: [{ id: 'i2', status: 'done', response: 'Halved' }, { id: 'i3', status: 'later', response: 'In the video' }] };
+  expect(() => store.finish(ReportSchema.parse(reply))).toThrow(/--plot/);
+  expect(() => store.finish(report(2, { ...reply, plot: revised }))).toThrow(/Leave out the video/);
+  const done = store.finish(ReportSchema.parse({ ...reply, plot: revised })).plot;
+  expect(done.renders.map(({ version, video, quality }) => [version, video, quality])).toEqual([[1, 'renders/v1.mp4', 'draft'], [2, undefined, 'plot']]);
+  expect(byId(done.bars, 'a')).toMatchObject({ duration: 1, instructions: [{ id: 'i3' }], history: [{ id: 'i2', response: 'Halved' }] });
+  expect(releaseNotes(edited, store.version(2), done).answers.map((note) => [note.kind, note.text])).toEqual([['later', 'Brighter'], ['done', 'Split it']]);
+  expect(git('log', '-1', '--format=%s')).toBe('plot v2: plot from the AI');
+
+  // The draft is compared with the revised plot, but a video with the last one filmed.
+  expect(store.diff()).toMatchObject({ base: 2, changed: [] });
+  store.handOff('final');
+  expect(store.diff(3)).toMatchObject({ base: 1, changed: [{ bar: { id: 'a' } }], instructions: [{ instruction: { id: 'i3' } }], render: { before: { quality: 'draft' } } });
+  expect(formatGuide(store.handedPlot(3), command)).toContain('Apply only the above to renders/v1.mp4.');
+  writeFileSync(join(dir, 'renders/v3.mp4'), '0123456789');
+  expect(() => store.finish(ReportSchema.parse({ version: 3 }))).toThrow(/no video/);
+  expect(() => store.finish(report(3, { responses: [{ id: 'i3', status: 'later', response: 'x' }] }))).toThrow(/blocked/);
 });
 
 test('the server saves, reports conflicts, streams ranges and turns other origins away', async () => {

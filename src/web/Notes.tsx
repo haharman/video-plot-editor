@@ -18,7 +18,7 @@ interface Props {
   onOpen: (tab: Tab) => void;
 }
 
-/** The plot whose notes are shown: the past version on screen, or the newest one with a video. */
+/** The plot whose notes are shown: the past version on screen, or the newest one from the AI. */
 export function useNoted(): Plot | null {
   const { base, draft, viewing } = useEditorState();
   if (!viewing) return base;
@@ -95,7 +95,7 @@ export function Notes({ arrived, onSeen, onPoint, onOpen }: Props) {
   };
   /** The answer, with what changed on the bar for it. */
   const answer = (note: Note) => {
-    const text = note.kind === 'done' ? note.reply : words.couldNot(note.reply);
+    const text = note.kind === 'done' ? note.reply : note.kind === 'later' ? words.withVideo : words.couldNot(note.reply);
     return <>{note.text}{(text || note.changes.length > 0) && <small>{text}{note.changes.length > 0 && words.aside(note.changes.map(says))}</small>}</>;
   };
   /** One line for everything done unasked: the name of the bar, then what happened to it. */
@@ -134,7 +134,7 @@ export function Notes({ arrived, onSeen, onPoint, onOpen }: Props) {
       {summary && <p className="note">{summary}</p>}
       {handed.plot && answers.length + changes.length + proposals.length === 0 && <p className="note">{words.nothingUnasked}</p>}
       {answers.length > 0 && <h3>{words.answers}</h3>}
-      {answers.map((note) => noteRow(note, note.kind === 'done' ? 'check' : 'warning', note.kind, answer(note)))}
+      {answers.map((note) => noteRow(note, note.kind === 'done' ? 'check' : note.kind === 'later' ? 'instruction' : 'warning', note.kind, answer(note)))}
       {changes.length > 0 && <h3>{words.unasked}</h3>}
       {changes.flatMap(unasked)}
       {proposals.length > 0 && <h3>{words.proposals}</h3>}

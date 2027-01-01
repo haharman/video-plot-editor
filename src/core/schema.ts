@@ -80,13 +80,14 @@ export const BarSchema = z.preprocess(foldName, z.strictObject({
   history: z.array(HistoryEntrySchema).default([]),
 }));
 
-/** `draft`: small and quick, to check timing and words. `final`: the real thing. */
-export const QualitySchema = z.enum(['draft', 'final']);
+/** What to make of a version. `plot`: only a revised plot, no video. `draft`: small and quick, to check timing and words. `final`: the real thing. */
+export const QualitySchema = z.enum(['plot', 'draft', 'final']);
 
+/** What the AI delivered for a version. */
 export const RenderSchema = z.strictObject({
   version: z.int().positive(),
-  /** Path relative to the project folder. */
-  video: z.string().min(1),
+  /** Path relative to the project folder. Left out when only the plot was revised. */
+  video: z.string().min(1).optional(),
   note: z.string().default(''),
   quality: QualitySchema.optional(),
 });
@@ -102,7 +103,7 @@ export const PlotSchema = z
     height: z.int().positive().default(1080),
     /** Shorter side of a draft in pixels. Its shape is that of the finished video. */
     draftSize: z.int().positive().default(540),
-    /** How a version is to be rendered. Set when it is handed over. */
+    /** Set when the version is handed over. */
     quality: QualitySchema.optional(),
     /** How long the finished video may be, in seconds. 0 means no limit. */
     minLength: time.default(0),
@@ -152,10 +153,12 @@ export const PlotSchema = z
 /** What the AI sends back with `plot done`. */
 export const ReportSchema = z.strictObject({
   version: z.int().positive(),
-  video: z.string().min(1),
+  /** Left out when only the plot was to be revised. */
+  video: z.string().min(1).optional(),
   note: z.string().default(''),
   responses: z
-    .array(z.strictObject({ id, status: z.enum(['done', 'blocked']), response: z.string().min(1) }))
+    /** `later`: can only be done in the video, and stays open until one is made. Only when no video is asked for. */
+    .array(z.strictObject({ id, status: z.enum(['done', 'blocked', 'later']), response: z.string().min(1) }))
     .default([]),
   /** What the AI was unsure about. It has gone on with what it says under `assumed`. */
   questions: z.array(QuestionSchema.omit({ id: true, answer: true })).default([]),
@@ -173,6 +176,10 @@ export type Quality = z.infer<typeof QualitySchema>;
 export type Render = z.infer<typeof RenderSchema>;
 export type Plot = z.infer<typeof PlotSchema>;
 export type Report = z.infer<typeof ReportSchema>;
+
+/** The newest version that has a video, if any. */
+export const newestVideo = (plot: Plot): (Render & { video: string }) | undefined =>
+  plot.renders.filter((render): render is Render & { video: string } => render.video !== undefined).sort((a, b) => b.version - a.version)[0];
 
 export function newId(prefix: 'b' | 'i' | 'q', taken: Iterable<string> = []): string {
   const used = new Set(taken);
