@@ -32,7 +32,7 @@ interface Drag {
   moved: boolean;
   /** Clicking one of several selected bars narrows the selection, unless it turns into a drag. */
   narrow: boolean;
-  /** Pressed with Ctrl: without a drag this takes the bar out of the selection. */
+  /** Pressed with Ctrl or Shift: without a drag this takes the bar into the selection, or out of it. */
   toggle: boolean;
 }
 interface Marquee {
@@ -223,6 +223,8 @@ export function Timeline({ plot, mark, onMark, onLanes, onCreate, onSelectBar }:
     return { x: e.clientX - box.left + scroller.current!.scrollLeft - PAD, y: e.clientY - box.top + scroller.current!.scrollTop - RULER };
   };
 
+  const flip = (id: string) => editor.select(selection.includes(id) ? selection.filter((other) => other !== id) : [...selection, id]);
+
   function startDrag(e: React.PointerEvent, bar: Bar) {
     if (e.button !== 0) return;
     e.stopPropagation();
@@ -231,16 +233,15 @@ export function Timeline({ plot, mark, onMark, onLanes, onCreate, onSelectBar }:
     const isEdge = grip === 'start' || grip === 'end';
     // On an edge of a selected bar, Ctrl may be the beginning of scaling the selection.
     const toggle = e.ctrlKey || e.metaKey;
-    if (toggle && !(isEdge && selection.includes(bar.id) && !viewing && !bar.locked)) {
-      editor.select(selection.includes(bar.id) ? selection.filter((id) => id !== bar.id) : [...selection, bar.id]);
-      return;
-    }
+    // Shift may be the beginning of moving what follows, too, so the selection waits for the release.
+    const fixed = viewing !== null || bar.locked;
+    if (toggle ? fixed || !isEdge || !selection.includes(bar.id) : e.shiftKey && fixed) return flip(bar.id);
     const last = pressed.current;
-    pressed.current = { id: toggle ? '' : bar.id, at: e.timeStamp, x: e.clientX, y: e.clientY };
+    pressed.current = { id: toggle || e.shiftKey ? '' : bar.id, at: e.timeStamp, x: e.clientX, y: e.clientY };
     if (last.id === bar.id && e.timeStamp - last.at < DOUBLE_CLICK_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 5) player.seek(bar.start);
     const kept = selection.includes(bar.id);
     const ids = kept && (isEdge || grip === 'move') ? selection : [bar.id];
-    if (!kept) editor.select([bar.id]);
+    if (!kept && !e.shiftKey) editor.select([bar.id]);
     if (viewing) return;
     // Not the bar itself: a bar turns into a pin and back while its length changes.
     canvas.current!.setPointerCapture(e.pointerId);
@@ -254,7 +255,7 @@ export function Timeline({ plot, mark, onMark, onLanes, onCreate, onSelectBar }:
       return;
     }
     const movable = ids.filter((id) => !bars.find((b) => b.id === id)?.locked);
-    live.current = { grip, bar, ids: movable, origin: bars, ...local(e), lanes: laneCount(bars), key: `drag:${Date.now()}`, moved: false, narrow: kept && selection.length > 1, toggle };
+    live.current = { grip, bar, ids: movable, origin: bars, ...local(e), lanes: laneCount(bars), key: `drag:${Date.now()}`, moved: false, narrow: kept && selection.length > 1, toggle: toggle || e.shiftKey };
   }
 
   function stopHold() {
@@ -274,6 +275,7 @@ export function Timeline({ plot, mark, onMark, onLanes, onCreate, onSelectBar }:
       if (Math.hypot(dx, dy) < 4) return;
       d.moved = true;
       pressed.current.id = '';
+      if (!selection.includes(d.bar.id)) editor.select([d.bar.id]);
       setDrag(d);
     }
     const delta = dx / px;
@@ -314,7 +316,7 @@ export function Timeline({ plot, mark, onMark, onLanes, onCreate, onSelectBar }:
     setDrag(null);
     if (!d) return;
     if (!d.moved) {
-      if (d.toggle) editor.select(selection.filter((id) => id !== d.bar.id));
+      if (d.toggle) flip(d.bar.id);
       else if (d.narrow) editor.select([d.bar.id]);
       return;
     }

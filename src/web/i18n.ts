@@ -54,7 +54,7 @@ const ja = {
   keys: [
     ['再生', [['再生・停止', 'Space'], ['仮画面と動画を切り替え', 'Tab'], ['1コマ移動', ',', '.'], ['再生速度', '[', ']'], ['バーの始まりへ', 'ダブルクリック'], ['現在位置をバーの端に吸着', 'Shift', '目盛りをドラッグ']]],
     ['編集', [['保存', 'Ctrl', 'S'], ['元に戻す', 'Ctrl', 'Z'], ['やり直す', 'Ctrl', 'Y'], ['複製', 'D'], ['複製して後ろをずらす', 'Shift', 'D'], ['コピー・切り取り・貼り付け', 'Ctrl', 'C', 'X', 'V'], ['削除', 'Backspace']]],
-    ['バー', [['メニュー', '右クリック'], ['ロックを解除', '長押し'], ['複数選択', 'Ctrl', 'クリック'], ['0.1秒動かす', '←', '→'], ['後ろも一緒に動かす', 'Shift', 'ドラッグ'], ['吸着させない', 'Alt', 'ドラッグ'], ['伸縮', '端をドラッグ'], ['選択全体を伸縮', 'Ctrl', '端をドラッグ'], ['再生した範囲に追加', '追加ボタンを長押し']]],
+    ['バー', [['メニュー', '右クリック'], ['ロックを解除', '長押し'], ['複数選択', 'Ctrl', 'または', 'Shift', 'クリック'], ['0.1秒動かす', '←', '→'], ['後ろも一緒に動かす', 'Shift', 'ドラッグ'], ['吸着させない', 'Alt', 'ドラッグ'], ['伸縮', '端をドラッグ'], ['選択全体を伸縮', 'Ctrl', '端をドラッグ'], ['再生した範囲に追加', '追加ボタンを長押し']]],
     ['表示', [['拡大・縮小', 'Ctrl', 'スクロール'], ['横に移動', 'Shift', 'スクロール'], ['パネルを左右に移動', '名前をドラッグ']]],
   ] as Controls,
 };
@@ -110,7 +110,7 @@ const en: Words = {
   keys: [
     ['Playback', [['Play or pause', 'Space'], ['Placeholder or video', 'Tab'], ['Step one frame', ',', '.'], ['Speed', '[', ']'], ['Start of a bar', 'double click'], ['Snap the playhead to bars', 'Shift', 'drag the ruler']]],
     ['Editing', [['Save', 'Ctrl', 'S'], ['Undo', 'Ctrl', 'Z'], ['Redo', 'Ctrl', 'Y'], ['Duplicate', 'D'], ['Duplicate and push', 'Shift', 'D'], ['Copy, cut, paste', 'Ctrl', 'C', 'X', 'V'], ['Delete', 'Backspace']]],
-    ['Bars', [['Menu', 'right click'], ['Unlock', 'long press'], ['Select several', 'Ctrl', 'click'], ['Move by 0.1 s', '←', '→'], ['Move what follows too', 'Shift', 'drag'], ['Without snapping', 'Alt', 'drag'], ['Resize', 'drag an edge'], ['Scale the selection', 'Ctrl', 'drag an edge'], ['Add what is played', 'hold an add button']]],
+    ['Bars', [['Menu', 'right click'], ['Unlock', 'long press'], ['Select several', 'Ctrl', 'or', 'Shift', 'click'], ['Move by 0.1 s', '←', '→'], ['Move what follows too', 'Shift', 'drag'], ['Without snapping', 'Alt', 'drag'], ['Resize', 'drag an edge'], ['Scale the selection', 'Ctrl', 'drag an edge'], ['Add what is played', 'hold an add button']]],
     ['View', [['Zoom', 'Ctrl', 'scroll'], ['Move sideways', 'Shift', 'scroll'], ['Move a panel', 'drag its name']]],
   ],
 };
