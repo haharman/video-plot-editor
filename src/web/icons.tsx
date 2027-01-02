@@ -24,7 +24,7 @@ const PATHS = {
   pause: 'M4.800 3v8M9.200 3v8',
 } as const;
 
-/** The app's own mark, from the same icon.svg as in the browser tab. */
+/** The app's own mark, from the same icon.png as in the browser tab. */
 export const AppIcon = () => <i className="app-icon" aria-hidden="true" />;
 
 export type IconName = keyof typeof PATHS;
