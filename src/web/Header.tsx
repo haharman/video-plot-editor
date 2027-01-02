@@ -10,6 +10,7 @@ import type { Settings } from './settings.ts';
 import { AiPanel } from './AiPanel.tsx';
 import { HandOver } from './HandOver.tsx';
 import { Versions } from './Versions.tsx';
+import { Strip } from './Strip.tsx';
 
 /** How long the button is busy at least, and the motion `take` in styles.css. */
 const BUSY_MS = 300;
@@ -29,7 +30,7 @@ interface Props {
 
 export function Header({ settings, onSettings, screen, onOutput, onView, onRestore, onOpen }: Props) {
   const { editor, words } = useApp();
-  const { draft, viewing, pending, pendingPlot, base, ai, unsaved } = useEditorState();
+  const { draft, viewing, held, pending, pendingPlot, base, ai, unsaved } = useEditorState();
   const [sending, setSending] = useState<'busy' | 'leaving' | null>(null);
   /** Set for a moment after the prompt was copied: whether it worked. */
   const [copied, setCopied] = useState<boolean | null>(null);
@@ -53,7 +54,7 @@ export function Header({ settings, onSettings, screen, onOutput, onView, onResto
   };
 
   return (
-    <header>
+    <header className={held ? 'held' : ''}>
       <div className="side">
         <AppIcon />
         <Menus settings={settings} onSettings={onSettings} screen={screen} onOutput={onOutput} onOpen={onOpen} />
@@ -66,15 +67,13 @@ export function Header({ settings, onSettings, screen, onOutput, onView, onResto
         {(viewing ? draft.renders.some((render) => render.version === viewing.version) : base) && <button className="tool notes" aria-label={words.notes} title={words.notes} onClick={() => onOpen('notes')}><Icon name="notes" size={14} /></button>}
       </div>
       <div className="side end">
-      {viewing ? (
+      {(pending !== null || !viewing) && <AiPanel copied={copied} onCopy={(version) => void copyPrompt(version, pendingPlot?.quality).then(setCopied)} />}
+      {viewing && !held && (
         <button className="send" title={words.restoreHint(viewing.version, draft.version)} onClick={onRestore}><Icon name="rewind" size={13} />{words.restore}</button>
-      ) : (
-        <>
-          <AiPanel copied={copied} onCopy={(version) => void copyPrompt(version, pendingPlot?.quality).then(setCopied)} />
-          {(pending === null || sending) && <HandOver sending={sending} onSend={(quality) => void send(quality)} />}
-        </>
       )}
+      {((pending === null && !viewing) || sending) && <HandOver sending={sending} onSend={(quality) => void send(quality)} />}
       </div>
+      <Strip onEdit={() => onView(null)} />
     </header>
   );
 }

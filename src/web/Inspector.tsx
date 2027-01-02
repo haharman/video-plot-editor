@@ -92,7 +92,7 @@ interface PaneProps {
 
 function PaneView({ pane: { side, tabs: shown, open: tab }, first, names, handlers, notes }: PaneProps) {
   const { editor, words } = useApp();
-  const { selection, viewing, draft, error, arrived } = useEditorState();
+  const { selection, viewing, held, draft, error, arrived } = useEditorState();
   const plot = viewing ?? draft;
   const selected = plot.bars.filter((bar) => selection.includes(bar.id));
   const bar = selected.length === 1 ? selected[0] : undefined;
@@ -131,7 +131,7 @@ function PaneView({ pane: { side, tabs: shown, open: tab }, first, names, handle
       </div>
       <div className="body">
         {error && first && <p className="problem">{error}</p>}
-        {viewing && tab !== 'notes' && <p className="note">{words.readOnly}</p>}
+        {viewing && !held && tab !== 'notes' && <p className="note">{words.readOnly}</p>}
         {tab === 'notes' ? notes : tab === 'ask' ? (
           <Questions plot={plot} disabled={viewing !== null} />
         ) : tab === 'all' ? (

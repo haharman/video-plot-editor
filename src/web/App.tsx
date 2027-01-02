@@ -48,12 +48,14 @@ const onResize = (listener: () => void) => {
 };
 /** Below this width the menus take a second row. Keep it in step with styles.css. */
 const headerHeight = (width: number) => (width < 760 ? 55 : 32);
+/** The line below the header that says why nothing can be edited, as in styles.css. */
+const STRIP = 30;
 
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && target.matches('input, textarea, select');
 
 function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (change: Partial<Settings>) => void }) {
   const { editor, player, words } = useApp();
-  const { ready, draft, viewing, filmed, error, arrived } = useEditorState();
+  const { ready, draft, viewing, held, filmed, error, arrived } = useEditorState();
   const [output, setOutput] = useState(false);
   /** The panels last opened, the newest first. */
   const [recent, setRecent] = useState<Tab[]>([...TABS]);
@@ -182,7 +184,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
 
   if (!ready) return <p className="loading">{error}</p>;
   const ratio = plot.width / plot.height;
-  const header = headerHeight(width);
+  const header = headerHeight(width) + (held ? STRIP : 0);
   const { beside, short, preview, timeline } = arrange({ width, height, header, ratio, lanes }, settings, arranged.current);
   arranged.current = beside;
   /** Each form of the timeline keeps its own borders. */

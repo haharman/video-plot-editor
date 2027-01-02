@@ -179,6 +179,66 @@ test('a handed-over version can be looked at, until it is delivered or taken bac
   expect(editor.state.viewing).toBeNull();
 });
 
+/** An editor, and a way to let something happen to the project: the AI takes a version, or delivers one. */
+function project() {
+  let now: RemoteState;
+  let notify = () => {};
+  const bars = (text: string) => [{ id: 'a', type: 'video' as const, text, start: 0, duration: 2 }];
+  const handed = (quality: 'plot' | 'draft') => plot({ version: 2, quality, bars: bars('A') });
+  const state = (pending: number | null, quality: 'plot' | 'draft', draft = 'A', revision = '1') => {
+    now = { plot: plot({ version: 3, quality, bars: bars(draft), renders: pending ? [] : [{ version: 2 }] }), revision, pending };
+    version = async () => handed(quality);
+    notify();
+    return settle();
+  };
+  let version = async () => handed('plot');
+  const editor = new Editor({
+    ...fake().backend, load: async () => now, version: () => version(), subscribe: (callback) => ((notify = callback), () => {}),
+    save: async (next) => (now = { ...now, plot: next, revision: `${now.revision}+` }),
+  });
+  return { editor, state };
+}
+
+test('while the AI rewrites the plot, its version is on screen until the human goes on with the next one', async () => {
+  const { editor, state } = project();
+  await state(null, 'plot');
+  editor.start();
+  await settle();
+  await state(2, 'plot');
+  expect(editor.state).toMatchObject({ held: true, viewing: { version: 2 } });
+  editor.edit(rename('a', 'mine'));
+  expect(editor.state.draft.bars[0]!.text).toBe('A');
+  await state(null, 'plot', 'from the AI', '2');
+  expect(editor.state).toMatchObject({ held: false, viewing: null });
+
+  await state(2, 'plot', 'A', '3');
+  await editor.view(null);
+  editor.edit(rename('a', 'mine'));
+  expect(editor.state).toMatchObject({ held: false, viewing: null, apart: 2 });
+  expect(editor.state.draft.bars[0]!.text).toBe('mine');
+});
+
+test('what was edited already is not hidden when the editor opens', async () => {
+  const { editor, state } = project();
+  await state(2, 'plot', 'edited before');
+  editor.start();
+  await settle();
+  expect(editor.state).toMatchObject({ held: false, viewing: null });
+});
+
+test('while the AI makes a video the draft stays open, and the first edit says once where it goes', async () => {
+  const { editor, state } = project();
+  await state(2, 'draft');
+  editor.start();
+  await settle();
+  expect(editor.state).toMatchObject({ held: false, viewing: null, apart: null });
+  editor.edit(rename('a', 'mine'));
+  expect(editor.state.apart).toBe(2);
+  editor.dismiss();
+  editor.edit(rename('a', 'mine again'));
+  expect(editor.state.apart).toBeNull();
+});
+
 test('without autosave only saving by hand writes, and changes from elsewhere still come in', async () => {
   const { editor, backend, elsewhere, saved } = await started();
   editor.setAutosave(false);

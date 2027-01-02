@@ -213,6 +213,32 @@ test('a version can ask for a revised plot only, and the next video catches up w
   expect(() => store.finish(report(3, { responses: [{ id: 'i3', status: 'later', response: 'x' }] }))).toThrow(/blocked/);
 });
 
+test('the editor hears when a file of the project changes, but not about the plot itself', async () => {
+  store.import(first());
+  mkdirSync(join(dir, 'work'), { recursive: true });
+  const server: Server = createPlotServer(store, join(dir, 'web'));
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address() as AddressInfo;
+  let said = '';
+  const active = () => JSON.parse(said.split('event: ai\ndata: ').at(-1)!.split('\n')[0]!).active as string | null;
+  const req = request({ port, host: '127.0.0.1', path: '/api/events' }, (res) => res.on('data', (chunk) => (said += chunk)));
+  req.on('error', () => undefined);
+  req.end();
+  try {
+    await expect.poll(() => said, { timeout: 3000 }).toContain('event: ai');
+    store.import(first(), true);
+    await expect.poll(() => said, { timeout: 3000 }).toContain('event: change');
+    await new Promise((done) => setTimeout(done, 700));
+    expect(active()).toBeNull();
+    writeFileSync(join(dir, 'work/frame.jpg'), 'x');
+    await expect.poll(active, { timeout: 3000 }).not.toBeNull();
+  } finally {
+    req.destroy();
+    server.closeAllConnections();
+    await new Promise((done) => server.close(done));
+  }
+});
+
 test('the server saves, reports conflicts, streams ranges and turns other origins away', async () => {
   store.import(first());
   const server: Server = createPlotServer(store, join(dir, 'web'));

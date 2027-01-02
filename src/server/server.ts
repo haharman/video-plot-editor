@@ -13,6 +13,7 @@ const TYPES: Record<string, string> = {
 };
 const MEDIA = new Set(['.mp4', '.webm', '.mov']);
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+const ACTIVE_STEP = 10_000;
 const MAX_BODY = 16 * 1024 * 1024;
 
 const SaveBody = z.strictObject({ plot: PlotSchema, revision: z.string() });
@@ -98,7 +99,23 @@ function sendFile(req: IncomingMessage, res: ServerResponse, path: string): void
 /** `command` is how `plot` is called here. The editor shows it to the human, for telling Claude Code. */
 export function createPlotServer(store: Store, webRoot: string, command = 'plot'): Server {
   const listeners = new Set<ServerResponse>();
-  const aiEvent = () => `event: ai\ndata: ${JSON.stringify({ ...store.aiStatus(), command, dir: store.dir } satisfies AiStatus)}\n\n`;
+  let touched = '';
+  let active: string | null = null;
+  const watched = new Date().toISOString();
+  // What the AI writes is the only sign that it is still there. Reading a file is an event as well, so its date decides.
+  const traces = watch(store.dir, { recursive: true }, (_, name) => {
+    // Of .plot only what the AI writes by hand: the rest is also touched by every save.
+    if (name && !/^(\.git|plot\.json|\.plot(?!.*\.json$))/.test(name)) touched = name;
+  });
+  traces.on('error', () => traces.close());
+  const lastChange = () => {
+    const changed = touched && statSync(join(store.dir, touched), { throwIfNoEntry: false })?.mtimeMs;
+    // In steps, or every frame of a video would be news.
+    const at = changed ? new Date(Math.floor(changed / ACTIVE_STEP) * ACTIVE_STEP).toISOString() : null;
+    if (at && (!active || at > active)) active = at;
+    return active;
+  };
+  const aiEvent = () => `event: ai\ndata: ${JSON.stringify({ ...store.aiStatus(), active: lastChange(), watched, command, dir: store.dir } satisfies AiStatus)}\n\n`;
   let lastAi = '';
   // The AI leaves its traces in files that are touched all the time, so only real changes are passed on.
   const observer = setInterval(() => {
@@ -170,6 +187,7 @@ export function createPlotServer(store: Store, webRoot: string, command = 'plot'
   });
   server.on('close', () => {
     watcher.close();
+    traces.close();
     clearTimeout(timer);
     clearInterval(observer);
   });

@@ -16,6 +16,10 @@ export interface EditorState {
   filmed: Plot | null;
   /** A past version being looked at. null: the draft. */
   viewing: Plot | null;
+  /** The version on screen was opened by itself, because the AI is rewriting its plot. */
+  held: boolean;
+  /** The version the AI was working on when the draft was edited, until the human has taken note of it. */
+  apart: number | null;
   /** The version that just arrived, until its release notes have been seen. */
   arrived: number | null;
   selection: string[];
@@ -36,11 +40,14 @@ const EMPTY: Plot = {
 const SAVE_DELAY = 300;
 const MERGE_WINDOW = 1000;
 
+/** Whether the draft is still what was handed over. */
+const sameContent = (handed: Plot, draft: Plot) => JSON.stringify(handed.bars) === JSON.stringify(draft.bars) && JSON.stringify(handed.instructions) === JSON.stringify(draft.instructions);
+
 /** Holds the draft, saves it, and folds in what happens elsewhere. */
 export class Editor {
   state: EditorState = {
-    ready: false, draft: EMPTY, pending: null, pendingPlot: null, base: null, filmed: null, viewing: null, arrived: null,
-    selection: [], copied: [], canUndo: false, canRedo: false, error: null, unsaved: false, ai: { waiting: false, handed: null, read: null, command: '', dir: '' },
+    ready: false, draft: EMPTY, pending: null, pendingPlot: null, base: null, filmed: null, viewing: null, held: false, apart: null, arrived: null,
+    selection: [], copied: [], canUndo: false, canRedo: false, error: null, unsaved: false, ai: { waiting: false, handed: null, read: null, active: null, watched: null, command: '', dir: '' },
   };
   readonly backend: Backend;
   private readonly listeners = new Set<() => void>();
@@ -52,6 +59,8 @@ export class Editor {
   private lastEdit = { key: '', at: 0 };
   private timer: ReturnType<typeof setTimeout> | undefined;
   private autosave = true;
+  /** The version for which the human was told that edits go into the next one. */
+  private told = 0;
   private readonly handedOver = new Map<number, Plot>();
   /** Backend calls run one after another. */
   private queue: Promise<unknown> = Promise.resolve();
@@ -94,7 +103,15 @@ export class Editor {
     this.lastEdit = { key, at: now };
     this.redoStack = [];
     this.replace(next);
+    const { pending } = this.state;
+    if (pending !== null && pending !== this.told) {
+      this.told = pending;
+      this.set({ apart: pending });
+    }
   }
+
+  /** The human knows that the AI works on another version than the one being edited. */
+  dismiss = (): void => this.set({ apart: null });
 
   /** Changes bars by id. Locked bars stay as they are. */
   editBars(ids: string[], change: (bar: Bar) => Bar, key?: string): void {
@@ -187,7 +204,7 @@ export class Editor {
 
   async view(version: number | null): Promise<void> {
     try {
-      this.set({ viewing: version === null ? null : await this.backend.version(version), error: null });
+      this.set({ viewing: version === null ? null : await this.backend.version(version), held: false, error: null });
     } catch (error) {
       this.set({ error: (error as Error).message });
     }
@@ -288,11 +305,16 @@ export class Editor {
       remote.pending === null ? null : this.backend.version(remote.pending),
     ]);
     const arrived = this.state.ready && base !== null && base.version > (this.state.base?.version ?? 0);
-    let { viewing } = this.state;
+    let { viewing, held, apart } = this.state;
+    if (held && viewing?.version !== remote.pending) [viewing, held] = [null, false];
+    if (apart !== remote.pending) apart = null;
     // The version on screen may have got its video just now, or been taken back.
     if (viewing && viewing.version === base?.version) viewing = base;
     else if (viewing && viewing.version >= remote.plot.version) viewing = null;
-    this.set({ ready: true, pending: remote.pending, base, filmed, pendingPlot, viewing, error: null, ...(arrived && { arrived: base.version }) });
+    // The AI rewrites the whole plot, so edits made meanwhile would meet its own. They wait, unless there are some already.
+    const handedNow = remote.pending !== null && remote.pending !== this.state.pending;
+    if (handedNow && !viewing && pendingPlot?.quality === 'plot' && sameContent(pendingPlot, this.state.draft)) [viewing, held] = [pendingPlot, true];
+    this.set({ ready: true, pending: remote.pending, base, filmed, pendingPlot, viewing, held, apart, error: null, ...(arrived && { arrived: base.version }) });
   }
 
   /** A finished version never changes, so one already here is not loaded again. 0: none. */

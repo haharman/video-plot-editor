@@ -11,12 +11,12 @@ export function Versions({ onView }: { onView: (version: number | null) => void 
 
   return (
     <Dropdown className="versions" button="version" label={words.chooseVersion} title={words.chooseVersion}
-      face={<>V{shown}{viewing && <em> View only</em>}<Icon name="down" size={10} /></>}>
+      face={<>V{shown}<em>{viewing ? words.viewing : words.editing}</em><Icon name="down" size={10} /></>}>
       {(close) => {
         const row = (version: number, note: string, target: number | null) => (
           <button key={version} className="row" role="menuitemradio" aria-checked={version === shown} onClick={() => { close(); onView(target); }}>
             <span className="tick">{version === shown && <Icon name="check" size={12} />}</span>
-            <span>V{version}{target !== null && <em> View only</em>}</span>
+            <span>V{version}{target === null ? <em>{words.editing}</em> : version === shown && <em>{words.viewing}</em>}</span>
             <small>{note}</small>
           </button>
         );

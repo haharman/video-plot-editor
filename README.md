@@ -16,7 +16,7 @@ Let an AI draft a video plot, adjust it yourself on a timeline, and have the AI 
 4. The video comes back with what changed and with the AI's questions. It did not wait for answers: it says what it assumed, and you only answer where you want something else.
 5. You compare the video with your plot, and go again.
 
-A version is a plot and the video made from it. You can keep editing while the AI works: your edits become the next version, and where both of you changed the same thing, yours wins.
+A version is a plot and the video made from it. You can keep editing while the AI works: your edits become the next version, and where both of you changed the same thing, yours wins. Only while the AI rewrites the plot itself, the editor holds editing back until you choose to go on.
 
 ## Try it
 

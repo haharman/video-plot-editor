@@ -85,9 +85,9 @@ function findFaults(): string[] {
   return faults;
 }
 
-/** One project with nothing in the panels, and one with something in each. */
+/** One project with nothing in the panels, one with something in each, and two the AI is working on: a video, and the plot. */
 function projects(root: string): Store[] {
-  return ['empty', 'full'].map((name) => {
+  return ['empty', 'full', 'video', 'plot'].map((name) => {
     const dir = join(root, name);
     mkdirSync(join(dir, 'renders'), { recursive: true });
     const store = Store.init(dir, name);
@@ -109,6 +109,9 @@ function projects(root: string): Store[] {
       questions: [{ text: 'ここで画面を一瞬止めますか？', assumed: '止めない', options: ['止める', '止めない'], at: 3 }],
       plot: { ...handed, bars: handed.bars.map((bar) => (bar.id === 'a' ? { ...bar, duration: 5 } : bar)) },
     }));
+    if (name === 'full') return store;
+    store.handOff(name === 'plot' ? 'plot' : 'draft');
+    store.markRead(2);
     return store;
   });
 }
@@ -209,8 +212,19 @@ for (const store of projects(root)) {
     const key = (init: string) => run(`dispatchEvent(new KeyboardEvent('keydown', { ${init}, bubbles: true }))`);
     /** Makes the timeline short, or wide again. False where there is no choice. */
     const stretch = (): Promise<boolean> => run(`(() => { const button = document.querySelector('.stretch'); button?.click(); return button !== null; })()`);
-    for (const [width, height] of SIZES) {
+    const busy = store.pending() !== null;
+    if (busy && theme !== THEMES[0]) break;
+    for (const [width, height] of busy ? [...SIZES, [330, 700]] as const : SIZES) {
       await resize(width, height);
+      if (busy) {
+        await key(`key: 'd', code: 'KeyD'`);
+        await look('the AI at work');
+        await key(`key: 'a', code: 'KeyA', ctrlKey: true`);
+        await key(`key: 'd', code: 'KeyD'`);
+        await look('the AI at work, edited');
+        await run(`document.querySelector('.strip button')?.click()`);
+        continue;
+      }
       const lookAtTabs = async (what: string) => {
         const tabs: number = await run(`document.querySelectorAll('.tabs button').length`);
         for (let tab = 0; tab < tabs; tab++) {
@@ -228,7 +242,7 @@ for (const store of projects(root)) {
       }
       await key(`key: 'Escape'`);
     }
-    if (theme !== THEMES[0]) continue;
+    if (theme !== THEMES[0] || busy) continue;
     await resize(STRIP.to, STRIP.height);
     if (!(await stretch())) throw new Error('The timeline cannot be made short.');
     for (let width = STRIP.to; width >= STRIP.from; width -= STRIP.step) {
