@@ -24,6 +24,8 @@ export function Instructions({ owner, instructions, history, disabled }: Props) 
   /** The instruction just sent back, which is waiting for a word on what is wrong. */
   const [returned, setReturned] = useState('');
   const section = useRef<HTMLDivElement>(null);
+  /** Set by writing one here: in a low panel it would land under the field it was written in. */
+  const wrote = useRef(false);
   const handed = new Map(
     (pendingPlot ? [pendingPlot, ...pendingPlot.bars] : []).flatMap((item) => item.instructions.map((i) => [i.id, i.text] as const)),
   );
@@ -31,6 +33,11 @@ export function Instructions({ owner, instructions, history, disabled }: Props) 
   useEffect(() => {
     if (isNew) section.current?.querySelector<HTMLElement>('.next')?.focus();
   }, [isNew]);
+  useEffect(() => {
+    if (!wrote.current) return;
+    wrote.current = false;
+    [...section.current!.querySelectorAll('.ask')].at(-1)?.scrollIntoView({ block: 'nearest' });
+  }, [instructions.length]);
 
   const change = (next: (list: Instruction[]) => Instruction[], key?: string) =>
     owner
@@ -38,6 +45,7 @@ export function Instructions({ owner, instructions, history, disabled }: Props) 
       : editor.edit((plot) => ({ ...plot, instructions: next(plot.instructions) }), key);
   const add = () => {
     if (!text.trim()) return;
+    wrote.current = true;
     change((list) => [...list, { id: newId('i'), text: text.trim() }]);
     setText('');
   };
