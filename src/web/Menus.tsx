@@ -37,14 +37,24 @@ const Controls = ({ list }: { list: ControlList }) => (
   </div>
 );
 
+/** What the view menu switches besides the settings. Null where there is nothing to choose. */
+export interface OnScreen {
+  /** Whether the video is shown instead of the placeholders. */
+  output: boolean | null;
+  /** As in core/layout.ts. */
+  short: boolean | null;
+}
+
 interface Props {
   settings: Settings;
   onSettings: (change: Partial<Settings>) => void;
+  screen: OnScreen;
+  onOutput: (output: boolean) => void;
   onOpen: (tab: Tab) => void;
 }
 
 /** A Windows-style menu bar: click or Alt+letter opens a menu, then the pointer or the arrow keys move along. */
-export function Menus({ settings, onSettings, onOpen }: Props) {
+export function Menus({ settings, onSettings, screen: { output, short }, onOutput, onOpen }: Props) {
   const { editor, player, words } = useApp();
   const { base, viewing, selection, copied, canUndo, canRedo } = useEditorState();
   const [open, setOpen] = useState<Name | null>(null);
@@ -168,9 +178,9 @@ export function Menus({ settings, onSettings, onOpen }: Props) {
     <button className="row" role="menuitem" disabled={off} onClick={() => { setOpen(null); run(); }}><span>{label}</span>{keys && <kbd>{keys}</kbd>}</button>
   );
 
-  const check = (label: string, on: boolean, change: Partial<Settings>) => (
-    <button className="row" role="menuitemcheckbox" aria-checked={on} onClick={() => onSettings(change)}>
-      <span>{label}</span><span className="tick">{on && <Icon name="check" size={12} />}</span>
+  const check = (label: string, on: boolean, run: () => void, { off = false, keys = '' } = {}) => (
+    <button className="row" role="menuitemcheckbox" aria-checked={on} disabled={off} onClick={run}>
+      <span>{label}</span>{keys && <kbd>{keys}</kbd>}<span className="tick">{on && <Icon name="check" size={12} />}</span>
     </button>
   );
   const link = (label: string, href: string) => <a className="row" role="menuitem" href={href} target="_blank" rel="noreferrer" onClick={() => setOpen(null)}>{label}</a>;
@@ -190,7 +200,7 @@ export function Menus({ settings, onSettings, onOpen }: Props) {
     file: () => (
       <>
         {item(words.save, editor.save, { off: viewing !== null, keys: 'Ctrl+S' })}
-        {check(words.autosave, settings.autosave, { autosave: !settings.autosave })}
+        {check(words.autosave, settings.autosave, () => onSettings({ autosave: !settings.autosave }))}
         <hr />
         <button className="row" role="menuitem" disabled={viewing !== null} onClick={() => file.current?.click()}><span>{words.importJson}</span></button>
         {problem !== null && <p className="problem">{words.badFile}<br />{problem}</p>}
@@ -216,7 +226,10 @@ export function Menus({ settings, onSettings, onOpen }: Props) {
     view: () => (
       <>
         {item(words.notes, () => onOpen('notes'), { off: !base })}
-        {check(words.loop, settings.loop, { loop: !settings.loop })}
+        <hr />
+        {check(words.showVideo, output === true, () => onOutput(!output), { off: output === null, keys: 'Tab' })}
+        {check(words.loop, settings.loop, () => onSettings({ loop: !settings.loop }))}
+        {check(words.wideTimeline, short !== true, () => onSettings({ wide: short === true }), { off: short === null })}
         <hr />
         {more('theme', words.theme, () => <>{(Object.keys(THEMES) as Theme[]).map((theme) => (
           <div key={theme} className="theme">

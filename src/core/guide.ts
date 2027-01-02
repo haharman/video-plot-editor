@@ -6,11 +6,13 @@ export function reportExample(handed: Plot): Omit<Report, 'plot'> {
   return {
     version: handed.version,
     ...(handed.quality !== 'plot' && { video: `renders/v${handed.version}.mp4` }),
-    note: 'One sentence on the result',
+    note: 'What you did, summed up',
     responses: [handed, ...handed.bars].flatMap((owner) => owner.instructions).map(({ id }) => ({ id, status: 'done' as const, response: 'What you did' })),
     questions: [{ text: 'What was unclear?', options: ['This', 'That'], assumed: 'This' }],
   };
 }
+
+const NOTE = 'note: heads the release notes, in two short lines (at most 60 characters in Japanese, 120 in English), in the language of the plot. Name the main things you changed or made, not that the work is finished.';
 
 const DOWNLOADS = 'Download nothing (music, sounds, fonts, footage) without the permission of the human: go on without it, and ask for it in questions.';
 
@@ -29,6 +31,7 @@ export function formatGuide(handed: Plot, command: (args: string) => string): st
 2. Work every instruction and answer above into the bars, so that the bars alone say what to make. Only changes to bars count.
 3. Write .plot/report.json like this:
 ${JSON.stringify(reportExample(handed))}
+   - ${NOTE}
    - status: "done", "later" for what only the video can show (it stays open until then), or "blocked" with the reason as response.
    - ${QUESTIONS}
 4. Run this in the background: ${command('done .plot/report.json --plot .plot/edited.json')}
@@ -42,6 +45,7 @@ ${JSON.stringify(reportExample(handed))}
    - ${DOWNLOADS}
 3. Write .plot/report.json like this:
 ${JSON.stringify(reportExample(handed))}
+   - ${NOTE}
    - status: "done", or "blocked" with the reason as response.
    - ${QUESTIONS}
    - Only if you changed the plot itself: save the output of show with your edits, and add --plot <file> below.

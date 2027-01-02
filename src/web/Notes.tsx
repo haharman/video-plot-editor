@@ -130,10 +130,9 @@ export function Notes({ arrived, onSeen, onPoint, onOpen }: Props) {
 
   return (
     <div className={isNew ? 'notes-list arrived' : 'notes-list'} key={after.version}>
-      <div className="notes-head"><h2>V{after.version}</h2>{answers.length > 0 && <span>{words.handled(done, answers.length)}</span>}</div>
-      {summary && <p className="note">{summary}</p>}
+      <div className="notes-head"><Icon name="notes" size={26} /><h2>V{after.version}</h2>{summary && <p title={summary}>{summary}</p>}</div>
       {handed.plot && answers.length + changes.length + proposals.length === 0 && <p className="note">{words.nothingUnasked}</p>}
-      {answers.length > 0 && <h3>{words.answers}</h3>}
+      {answers.length > 0 && <h3>{words.answers}<small>{words.handled(done, answers.length)}</small></h3>}
       {answers.map((note) => noteRow(note, note.kind === 'done' ? 'check' : note.kind === 'later' ? 'instruction' : 'warning', note.kind, answer(note)))}
       {changes.length > 0 && <h3>{words.unasked}</h3>}
       {changes.flatMap(unasked)}

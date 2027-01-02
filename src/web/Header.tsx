@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { copyText } from './clipboard.ts';
-import { openQuestions, useApp, useEditorState } from './context.ts';
+import { useApp, useEditorState } from './context.ts';
 import { baseName, jsonName } from './filename.ts';
 import { AppIcon, Icon } from './icons.tsx';
-import { Menus } from './Menus.tsx';
+import { Menus, type OnScreen } from './Menus.tsx';
 import type { Quality } from '../core/schema.ts';
 import type { Tab } from './panels.ts';
 import type { Settings } from './settings.ts';
@@ -20,15 +20,16 @@ const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 interface Props {
   settings: Settings;
   onSettings: (change: Partial<Settings>) => void;
+  screen: OnScreen;
+  onOutput: (output: boolean) => void;
   onView: (version: number | null) => void;
   onRestore: () => void;
   onOpen: (tab: Tab) => void;
 }
 
-export function Header({ settings, onSettings, onView, onRestore, onOpen }: Props) {
+export function Header({ settings, onSettings, screen, onOutput, onView, onRestore, onOpen }: Props) {
   const { editor, words } = useApp();
   const { draft, viewing, pending, pendingPlot, base, ai, unsaved } = useEditorState();
-  const open = openQuestions(draft);
   const [sending, setSending] = useState<'busy' | 'leaving' | null>(null);
   /** Set for a moment after the prompt was copied: whether it worked. */
   const [copied, setCopied] = useState<boolean | null>(null);
@@ -55,7 +56,7 @@ export function Header({ settings, onSettings, onView, onRestore, onOpen }: Prop
     <header>
       <div className="side">
         <AppIcon />
-        <Menus settings={settings} onSettings={onSettings} onOpen={onOpen} />
+        <Menus settings={settings} onSettings={onSettings} screen={screen} onOutput={onOutput} onOpen={onOpen} />
       </div>
       <div className="document">
         <FileName />
@@ -65,7 +66,6 @@ export function Header({ settings, onSettings, onView, onRestore, onOpen }: Prop
         {(viewing ? draft.renders.some((render) => render.version === viewing.version) : base) && <button className="tool notes" aria-label={words.notes} title={words.notes} onClick={() => onOpen('notes')}><Icon name="notes" size={14} /></button>}
       </div>
       <div className="side end">
-      {open > 0 && !viewing && <button className="tool bell" aria-label={words.questions(open)} title={words.questions(open)} onClick={() => onOpen('ask')}><Icon name="bell" size={16} /><b className="count">{open}</b></button>}
       {viewing ? (
         <button className="send" title={words.restoreHint(viewing.version, draft.version)} onClick={onRestore}><Icon name="rewind" size={13} />{words.restore}</button>
       ) : (

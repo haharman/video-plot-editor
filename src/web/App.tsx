@@ -200,6 +200,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
     <div className={`app ${beside ? 'beside' : 'stacked'} ${short ? 'short' : ''}`} style={style}>
       {settings.theme === 'glass' && <Glass />}
       <Header settings={settings} onSettings={onSettings} onOpen={open} onView={(version) => void view(version)}
+        screen={{ output: video ? output : null, short }} onOutput={setOutput}
         onRestore={() => { if (viewing) void view(null).then(() => editor.rewind(viewing)); }} />
       <Preview plot={plot} onClick={() => open('all')} showsOutput={output} output={video && videoPlot ? { video: editor.backend.mediaUrl(video), plot: videoPlot } : null}
         clip={showsNotes && notedVideo ? { video: editor.backend.mediaUrl(notedVideo), range } : null} />

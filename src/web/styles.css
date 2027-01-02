@@ -125,6 +125,8 @@ button.ai-state:hover, .ai-state.on { background: var(--raise); color: var(--tex
 .popover :is(button, a).row:hover:not(:disabled), .popover .row:focus-visible { background: var(--raise); outline: none; }
 a.row { color: inherit; text-decoration: none; }
 kbd { font: inherit; color: var(--muted); }
+.row kbd:has(+ .tick) { margin-left: auto; }
+.row kbd + .tick { margin-left: -12px; }
 /* The second level of a menu. Flyout.tsx finds the place for it. */
 .popover.flyout { position: fixed; z-index: 21; animation: fly .1s ease-out; }
 @keyframes fly { from { opacity: 0; transform: translateX(-4px); } }
@@ -277,8 +279,6 @@ h3 { font-size: 12px; font-weight: 600; padding-top: 4px; }
 /* Questions from the AI */
 .count { display: inline-grid; place-items: center; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: 10px; font-weight: 700; line-height: 1; }
 .tabs .count { margin-left: 5px; }
-.bell { position: relative; width: 30px; }
-.bell .count { position: absolute; top: -1px; right: 0; }
 .question { display: flex; flex-direction: column; gap: 5px; padding: 6px 0 9px; border-bottom: 1px solid var(--line); }
 .question:last-child { border: 0; }
 .question.answered > p { color: var(--muted); }
@@ -405,10 +405,13 @@ h3 { font-size: 12px; font-weight: 600; padding-top: 4px; }
 
 /* Release notes */
 .notes-list { display: flex; flex-direction: column; }
-.notes-head { display: flex; align-items: baseline; gap: 8px; }
-.notes-head span { color: var(--muted); }
-h2 { font-size: 14px; font-weight: 600; }
+.notes-head { display: flex; align-items: center; gap: 8px; min-height: 36px; padding-bottom: 6px; }
+.notes-head .ic { flex: none; color: var(--muted); }
+.notes-head h2 { font-size: 26px; font-weight: 600; line-height: 1; }
+/* What the AI did, in two lines beside the version. */
+.notes-head p { min-width: 0; margin-left: 6px; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .notes-list h3 { padding: 10px 0 3px; }
+.notes-list h3 small { margin-left: 8px; font-size: 11px; font-weight: 400; color: var(--muted); }
 .note-row { display: flex; gap: 7px; width: 100%; padding: 5px 4px; border-top: 1px solid var(--line); text-align: left; cursor: default; }
 button.note-row { cursor: pointer; }
 .note-row:hover { background: var(--line); }
@@ -458,8 +461,10 @@ button.note-row { cursor: pointer; }
 @container (max-width: 177px) { .transport > .sound { display: none; } }
 @container (max-width: 147px) { .transport > .clock { display: none; } }
 
-/* A narrow panel: numbers two to a row. */
+/* A narrow panel: numbers two to a row, and what the AI did below the version. */
 @container (max-width: 339px) {
+  .notes-head { flex-wrap: wrap; }
+  .notes-head p { display: block; flex-basis: 100%; margin: 0; }
   .nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

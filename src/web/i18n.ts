@@ -49,7 +49,7 @@ const ja = {
   } as Record<string, string>,
   ratio: '比率', freeRatio: '自由', noLimit: '指定なし',
   offLength: (min: number, max: number) => `指定の長さ（${min || ''}〜${max || ''}秒）から外れています`,
-  barColors: '色', loop: 'プレビューをループ', howTo: '使い方', reportProblem: '問題を報告', repository: 'GitHubリポジトリ', appVersion: 'アプリのバージョン', otherColor: '他の色', language: '言語', theme: 'テーマ', hue: '色相を選ぶ', addHint: '長押しすると、離すまで再生した範囲に追加', save: '保存', autosave: '自動保存', unsaved: '未保存の変更があります', importJson: '読み込み…', exportJson: '書き出し',
+  barColors: '色', loop: 'プレビューをループ', showVideo: '動画を表示', wideTimeline: 'タイムラインを横いっぱいに表示', howTo: '使い方', reportProblem: '問題を報告', repository: 'GitHubリポジトリ', appVersion: 'アプリのバージョン', otherColor: '他の色', language: '言語', theme: 'テーマ', hue: '色相を選ぶ', addHint: '長押しすると、離すまで再生した範囲に追加', save: '保存', autosave: '自動保存', unsaved: '未保存の変更があります', importJson: '読み込み…', exportJson: '書き出し',
   badFile: 'このJSONは読み込めません', dismiss: '閉じる', shortcuts: '操作',
   keys: [
     ['再生', [['再生・停止', 'Space'], ['仮画面と動画を切り替え', 'Tab'], ['1コマ移動', ',', '.'], ['再生速度', '[', ']'], ['ミュート', 'M'], ['バーの始まりへ', 'ダブルクリック'], ['現在位置をバーの端に吸着', 'Shift', '目盛りをドラッグ']]],
@@ -105,7 +105,7 @@ const en: Words = {
   },
   ratio: 'Shape', freeRatio: 'Free', noLimit: 'Any',
   offLength: (min, max) => `Outside the required length (${min || 0} to ${max || 'any'} s)`,
-  barColors: 'Colours', loop: 'Loop the preview', howTo: 'How to use', reportProblem: 'Report a problem', repository: 'GitHub repository', appVersion: 'App version', otherColor: 'Other colour', language: 'Language', theme: 'Theme', hue: 'Choose the hue', addHint: 'Hold to play, and add what was played as a range', save: 'Save', autosave: 'Autosave', unsaved: 'There are unsaved changes', importJson: 'Import…', exportJson: 'Export',
+  barColors: 'Colours', loop: 'Loop the preview', showVideo: 'Show the video', wideTimeline: 'Full-width timeline', howTo: 'How to use', reportProblem: 'Report a problem', repository: 'GitHub repository', appVersion: 'App version', otherColor: 'Other colour', language: 'Language', theme: 'Theme', hue: 'Choose the hue', addHint: 'Hold to play, and add what was played as a range', save: 'Save', autosave: 'Autosave', unsaved: 'There are unsaved changes', importJson: 'Import…', exportJson: 'Export',
   badFile: 'This JSON cannot be imported', dismiss: 'Dismiss', shortcuts: 'Controls',
   keys: [
     ['Playback', [['Play or pause', 'Space'], ['Placeholder or video', 'Tab'], ['Step one frame', ',', '.'], ['Speed', '[', ']'], ['Mute', 'M'], ['Start of a bar', 'double click'], ['Snap the playhead to bars', 'Shift', 'drag the ruler']]],
