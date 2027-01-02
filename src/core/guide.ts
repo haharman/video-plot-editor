@@ -1,3 +1,4 @@
+import { frameFor } from './frame.ts';
 import { newestVideo, type Plot, type Report } from './schema.ts';
 
 /** A report with every instruction of this version in it, to be filled in. */
@@ -10,6 +11,8 @@ export function reportExample(handed: Plot): Omit<Report, 'plot'> {
     questions: [{ text: 'What was unclear?', options: ['This', 'That'], assumed: 'This' }],
   };
 }
+
+const DOWNLOADS = 'Download nothing (music, sounds, fonts, footage) without the permission of the human: go on without it, and ask for it in questions.';
 
 const QUESTIONS = 'questions: never stop to ask. Go on with an answer you assume and ask here, with "bar": "<id>" or "at": <seconds> if it is about one place. [] if nothing was unclear.';
 
@@ -31,9 +34,12 @@ ${JSON.stringify(reportExample(handed))}
 4. Run this in the background: ${command('done .plot/report.json --plot .plot/edited.json')}
    It delivers the plot, then waits, and ends when the next version is handed over.`;
   }
+  const { width } = frameFor(handed, handed.quality);
+  const sizes = width === handed.width ? '' : `\n   - Sizes in the plot, such as 64px, are for the final ${handed.width}x${handed.height}. In this draft, multiply them by ${Number((width / handed.width).toFixed(3))}.`;
   return `What to do
 1. ${before ? `Apply only the above to ${before.video}. The whole plot, if you need it` : 'Read the whole plot'}: ${command(`show v${version}`)}
-2. Make renders/v${version}.mp4 in the project folder. If it was begun already, go on from there.
+2. Make renders/v${version}.mp4 in the project folder. If it was begun already, go on from there.${sizes}
+   - ${DOWNLOADS}
 3. Write .plot/report.json like this:
 ${JSON.stringify(reportExample(handed))}
    - status: "done", or "blocked" with the reason as response.

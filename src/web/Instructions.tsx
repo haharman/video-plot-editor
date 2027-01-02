@@ -52,7 +52,7 @@ export function Instructions({ owner, instructions, history, disabled }: Props) 
   const proposals = owner ? past.filter(canAdopt) : [];
   const handled = past.filter((entry) => !canAdopt(entry));
   return (
-    <div className="asks" ref={section}>
+    <div className={owner ? 'asks of-bar' : 'asks'} ref={section}>
       {instructions.map((item) => (
         <div className={disabled ? 'ask off' : 'ask'} key={item.id}>
           {item.again && <small className="before">{item.again.text}<br />V{item.again.version} {item.again.response}</small>}

@@ -167,6 +167,16 @@ test('the guide that comes with the diff leads to a report that is accepted', ()
   expect(formatGuide(store.handedPlot(2), command)).toContain('Apply only the above to renders/v1.mp4.');
 });
 
+test('the guide says what sizes mean in a draft, and that downloads need permission', () => {
+  store.import(first());
+  store.handOff();
+  const plot = store.handedPlot(1);
+  const guide = (quality: 'draft' | 'final') => formatGuide({ ...plot, width: 1920, height: 1080, draftSize: 540, quality }, (args) => `plot ${args}`);
+  expect(guide('draft')).toContain('final 1920x1080. In this draft, multiply them by 0.5.');
+  expect(guide('final')).not.toContain('multiply');
+  expect(guide('final')).toContain('Download nothing');
+});
+
 test('a version can ask for a revised plot only, and the next video catches up with all of it', () => {
   const command = (args: string) => `plot ${args}`;
   store.import(first());
