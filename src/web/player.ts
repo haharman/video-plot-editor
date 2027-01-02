@@ -7,6 +7,14 @@ interface Media {
   toTimeline: (time: number) => number;
 }
 
+interface Sound {
+  element: HTMLMediaElement;
+  toMedia: (time: number) => number;
+}
+
+/** Further apart than this, the sound has to jump. Anything less is the two clocks drifting. */
+const DRIFT = 0.3;
+
 /** The playhead. While a video is attached and playing, the video is the clock. */
 export class Player {
   time = 0;
@@ -17,7 +25,13 @@ export class Player {
   openEnded = false;
   /** Starts over at the end instead of stopping. */
   loop = false;
+  /** Silences everything that plays. */
+  muted = false;
   private media: Media | null = null;
+  /** Heard while there is no video to see. Unlike a video, it has no say in which parts are played. */
+  private sound: Sound | null = null;
+  /** Set when the browser would not play the sound. The clock then runs without it until the next start. */
+  private refused = false;
   /** Set when the range being marked began where the video has nothing. The clock then runs without it. */
   private alone = false;
   private frame = 0;
@@ -32,6 +46,7 @@ export class Player {
   seek(time: number): void {
     this.time = Math.min(Math.max(0, time), this.limit);
     if (this.media) this.media.element.currentTime = this.media.toMedia(this.time);
+    if (this.playing) this.startSound();
     this.emit();
   }
 
@@ -45,6 +60,7 @@ export class Player {
     this.playing = true;
     this.last = performance.now();
     this.startMedia();
+    this.startSound();
     cancelAnimationFrame(this.frame);
     this.frame = requestAnimationFrame(this.tick);
     this.emit();
@@ -56,13 +72,24 @@ export class Player {
     this.playing = false;
     cancelAnimationFrame(this.frame);
     this.media?.element.pause();
+    this.sound?.element.pause();
     this.emit();
   }
 
   setRate(rate: number): void {
     this.rate = rate;
-    if (this.media) this.media.element.playbackRate = rate;
+    for (const { element } of this.sources) element.playbackRate = rate;
     this.emit();
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    for (const { element } of this.sources) element.muted = muted;
+    this.emit();
+  }
+
+  private get sources(): (Media | Sound)[] {
+    return [this.media, this.sound].filter((source) => source !== null);
   }
 
   setDuration(duration: number): void {
@@ -94,6 +121,7 @@ export class Player {
   attach(media: Media): () => void {
     this.media = media;
     media.element.playbackRate = this.rate;
+    media.element.muted = this.muted;
     media.element.currentTime = media.toMedia(this.time);
     if (this.playing) this.startMedia();
     return () => {
@@ -102,6 +130,52 @@ export class Player {
       this.media = null;
       this.last = performance.now();
     };
+  }
+
+  attachSound(sound: Sound): () => void {
+    this.sound = sound;
+    sound.element.playbackRate = this.rate;
+    sound.element.muted = this.muted;
+    if (this.playing) this.startSound();
+    return () => {
+      sound.element.pause();
+      if (this.sound === sound) this.sound = null;
+    };
+  }
+
+  /** Plays the sound from where the playhead is. */
+  private startSound(): void {
+    this.refused = false;
+    if (!this.sound) return;
+    const { element, toMedia } = this.sound;
+    const time = toMedia(this.time);
+    if (time >= element.duration) return element.pause();
+    element.currentTime = time;
+    element.play().catch((error: unknown) => {
+      // A pause that came first is not a refusal.
+      if (!(error instanceof DOMException && error.name === 'AbortError')) this.refused = true;
+    });
+  }
+
+  /** Moves the playhead on, in step with the sound where there is one. */
+  private advance(elapsed: number): number {
+    const next = this.time + Math.max(0, elapsed);
+    if (!this.sound || this.refused) return next;
+    const { element, toMedia } = this.sound;
+    const time = toMedia(next);
+    if (time >= element.duration) {
+      element.pause();
+      return next;
+    }
+    if (element.seeking) return this.time;
+    const ahead = element.currentTime - time;
+    if (element.paused || Math.abs(ahead) > DRIFT) {
+      this.time = next;
+      this.startSound();
+      return next;
+    }
+    // It waits for a sound that is late, but never goes back.
+    return Math.max(this.time, next + ahead);
   }
 
   /** A video that is over would start from its beginning, and take the playhead along. */
@@ -134,7 +208,7 @@ export class Player {
       if (!element.seeking) this.time = Math.min(this.limit, toTimeline(element.currentTime));
       if (element.ended && !this.openEnded) return this.finish();
     } else {
-      this.time = Math.min(this.limit, this.time + Math.max(0, elapsed));
+      this.time = Math.min(this.limit, this.advance(elapsed));
       if (this.time >= this.limit) return this.finish();
     }
     this.emit();

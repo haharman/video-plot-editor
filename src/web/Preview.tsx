@@ -1,24 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Range } from '../core/notes.ts';
 import type { Plot } from '../core/schema.ts';
-import { activeBars, opacityAt, sameScene } from '../core/timeline.ts';
+import { activeBars, opacityAt, sameScene, soundTime } from '../core/timeline.ts';
 import { useApp, usePlayer } from './context.ts';
 
 interface Props {
   plot: Plot;
-  /** Set to show the AI's video instead of the cards. */
+  /** The AI's video. With the cards on screen, only its sound is played. */
   output: { video: string; plot: Plot } | null;
+  /** Shows the video instead of the cards. */
+  showsOutput: boolean;
   /** Set while the release notes are open: the video they are about, and the part of it to play over the rest. */
   clip: { video: string; range: Range | null } | null;
   /** The picture stands for the project as a whole, so clicking it opens the project's panel. */
   onClick: () => void;
 }
 
-export function Preview({ plot, output, clip, onClick }: Props) {
+export function Preview({ plot, output, showsOutput, clip, onClick }: Props) {
   return (
     <section className="stage">
       <div className="frame" onClick={onClick} style={{ '--ratio': plot.width / plot.height } as React.CSSProperties}>
-        {output ? <Output plot={plot} output={output} /> : <Cards plot={plot} />}
+        {output && showsOutput ? <Output plot={plot} output={output} /> : <Cards plot={plot} />}
+        {output && !showsOutput && <Sound plot={plot} output={output} />}
         {clip && <Clip key={clip.video} {...clip} />}
       </div>
     </section>
@@ -32,7 +35,9 @@ function Clip({ video, range }: { video: string; range: Range | null }) {
   /** Hidden until the first picture of the part is there. */
   const [ready, setReady] = useState(false);
   const playing = usePlayer((p) => p.playing);
+  const muted = usePlayer((p) => p.muted);
   const on = range !== null;
+  useEffect(() => { if (element.current) element.current.muted = muted; }, [muted]);
 
   useEffect(() => {
     if (!on || !player.playing) return;
@@ -63,7 +68,7 @@ function Clip({ video, range }: { video: string; range: Range | null }) {
     };
     const show = () => setReady(true);
     clip.playbackRate = player.rate;
-    clip.muted = false;
+    clip.muted = player.muted;
     clip.addEventListener('seeked', show);
     start();
     frame = requestAnimationFrame(watch);
@@ -97,6 +102,22 @@ function Cards({ plot }: { plot: Plot }) {
 function CardText({ text }: { text: string }) {
   const [first = '', ...rest] = text.trim().split('\n');
   return <div className={first.length > 24 ? 'long' : ''}>{first}{rest.length > 0 && <small>{rest.join('\n')}</small>}</div>;
+}
+
+/** The sound of the video under the cards: where a scene was moved, its sound moves along. */
+function Sound({ plot, output }: { plot: Plot; output: { video: string; plot: Plot } }) {
+  const { player } = useApp();
+  const element = useRef<HTMLAudioElement>(null);
+  const bars = useRef({ shown: plot.bars, video: output.plot.bars });
+  bars.current = { shown: plot.bars, video: output.plot.bars };
+
+  useEffect(() => {
+    const audio = element.current;
+    if (!audio) return;
+    return player.attachSound({ element: audio, toMedia: (time) => soundTime(bars.current.shown, bars.current.video, time) });
+  }, [player, output.video]);
+
+  return <audio ref={element} src={output.video} preload="auto" />;
 }
 
 function Output({ plot, output }: { plot: Plot; output: { video: string; plot: Plot } }) {

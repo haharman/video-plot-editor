@@ -99,3 +99,67 @@ test('an empty project can be marked too', () => {
   vi.advanceTimersByTime(500);
   expect(player.time).toBeCloseTo(0.5, 1);
 });
+
+/** A sound that plays by the fake clock. */
+function sound(duration: number) {
+  let from = 0, since = 0;
+  const element = {
+    duration, paused: true, seeking: false, muted: false, playbackRate: 1, jumps: 0,
+    get currentTime() { return element.paused ? from : from + ((performance.now() - since) / 1000) * element.playbackRate; },
+    set currentTime(time: number) { from = time; since = performance.now(); element.jumps++; },
+    play() { if (element.paused) since = performance.now(); element.paused = false; return Promise.resolve(); },
+    pause() { from = element.currentTime; element.paused = true; },
+  };
+  return element;
+}
+
+test('the sound runs along with the playhead, without jumping', () => {
+  const player = at(1, 10);
+  const element = sound(10);
+  player.setMuted(true);
+  player.attachSound({ element: element as unknown as HTMLMediaElement, toMedia: (time) => time });
+  expect([element.paused, element.muted]).toEqual([true, true]);
+  player.play();
+  vi.advanceTimersByTime(2000);
+  expect(player.time).toBeCloseTo(3, 1);
+  expect(element.currentTime).toBeCloseTo(player.time, 1);
+  expect(element.jumps).toBe(1);
+  player.seek(8);
+  expect(element.currentTime).toBe(8);
+  player.pause();
+  expect(element.paused).toBe(true);
+});
+
+test('the sound jumps to where a scene was, and is silent once the video is over', () => {
+  const player = at(0, 6);
+  const element = sound(10);
+  player.attachSound({ element: element as unknown as HTMLMediaElement, toMedia: (time) => (time < 2 ? time : time < 4 ? time + 20 : time + 3) });
+  player.play();
+  vi.advanceTimersByTime(3000);
+  expect(player.time).toBeCloseTo(3, 1);
+  expect(element.paused).toBe(true);
+  vi.advanceTimersByTime(2000);
+  expect(element.paused).toBe(false);
+  expect(element.currentTime).toBeCloseTo(player.time + 3, 1);
+  vi.advanceTimersByTime(2000);
+  expect([player.time, player.playing, element.paused]).toEqual([6, false, true]);
+});
+
+test('a sound that is late holds the playhead, and one that is refused does not', async () => {
+  const player = at(0, 6);
+  const element = sound(10);
+  player.attachSound({ element: element as unknown as HTMLMediaElement, toMedia: (time) => time });
+  player.play();
+  vi.advanceTimersByTime(1000);
+  element.seeking = true;
+  const held = player.time;
+  vi.advanceTimersByTime(500);
+  expect(player.time).toBe(held);
+  player.pause();
+  element.play = () => Promise.reject(new DOMException('', 'NotSupportedError'));
+  player.play();
+  await Promise.resolve();
+  await Promise.resolve();
+  vi.advanceTimersByTime(1000);
+  expect(player.time).toBeCloseTo(held + 1, 1);
+});

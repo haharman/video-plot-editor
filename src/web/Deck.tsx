@@ -3,15 +3,16 @@ import { AddButton } from './AddButton.tsx';
 import { isOffLength, useApp, useEditorState, usePlayer } from './context.ts';
 import { Icon } from './icons.tsx';
 import { RATES } from './player.ts';
+import type { Settings } from './settings.ts';
 import { TYPES } from './Timeline.tsx';
 
 interface Props extends Pick<ComponentProps<typeof AddButton>, 'onAdd' | 'onMark'> {
-  loop: boolean;
-  onLoop: (loop: boolean) => void;
+  settings: Settings;
+  onSettings: (change: Partial<Settings>) => void;
 }
 
 /** The strip between the preview and the timeline: playback in the middle, new bars on the right. */
-export function Deck({ loop, onLoop, onAdd, onMark }: Props) {
+export function Deck({ settings: { loop, muted }, onSettings, onAdd, onMark }: Props) {
   const { player, words } = useApp();
   const { viewing, draft } = useEditorState();
   const playing = usePlayer((p) => p.playing);
@@ -20,11 +21,13 @@ export function Deck({ loop, onLoop, onAdd, onMark }: Props) {
   const total = usePlayer((p) => p.duration);
   const offLength = isOffLength(draft, total);
   const label = playing ? words.pause : words.play;
+  const sound = muted ? words.unmute : words.mute;
   return (
     <div className="deck">
       <div className="transport">
+        <button className="tool" aria-label={sound} title={sound} onClick={() => onSettings({ muted: !muted })}><Icon name={muted ? 'muted' : 'sound'} size={15} /></button>
         <Rate />
-        <button className="tool" aria-label={words.loop} title={words.loop} aria-pressed={loop} onClick={() => onLoop(!loop)}><Icon name="loop" size={14} /></button>
+        <button className="tool" aria-label={words.loop} title={words.loop} aria-pressed={loop} onClick={() => onSettings({ loop: !loop })}><Icon name="loop" size={14} /></button>
         <button className="tool" aria-label={label} title={label} onClick={player.toggle}><Icon name={playing ? 'pause' : 'play'} size={15} /></button>
         {/* As wide as the longest time, so that nothing beside it moves during playback. */}
         <div className="clock"><b style={{ minWidth: `${duration.length}ch` }}>{time}</b><span className={offLength ? 'off-length' : ''} title={offLength ? words.offLength(draft.minLength, draft.maxLength) : undefined}>/ {duration}</span></div>

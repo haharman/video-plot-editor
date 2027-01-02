@@ -241,6 +241,17 @@ export function tidyLanes(bars: Bar[], minSpan = 0.01): Bar[] {
   return bars.every((bar) => laneOf.get(bar.id) === bar.lane) ? bars : bars.map((bar) => ({ ...bar, lane: laneOf.get(bar.id)! }));
 }
 
+/** The second of another version whose sound goes with `t`. Through a new scene, or a longer one, the sound just runs on from the scene before. */
+export function soundTime(from: Bar[], to: Bar[], t: number): number {
+  let best: { start: number; shift: number } | undefined;
+  for (const scene of from) {
+    if (scene.type !== 'video' || scene.start > t || (best && scene.start < best.start)) continue;
+    const match = to.find((bar) => bar.id === scene.id);
+    if (match) best = { start: scene.start, shift: match.start - scene.start };
+  }
+  return t + (best?.shift ?? 0);
+}
+
 /** Where the scene shown at `t` in one version sits in another. Falls back to the same second. */
 export function sameScene(from: Bar[], to: Bar[], t: number): number {
   const scene = activeBars(from, 'video', t).at(-1);

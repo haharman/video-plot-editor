@@ -22,6 +22,7 @@ export interface Settings extends Chosen {
   autosave: boolean;
   /** Whether playback starts over at the end. */
   loop: boolean;
+  muted: boolean;
   /** Where each panel goes while there is room for two, and the left one's share of the width. */
   sides: Sides;
   panels: number | null;
@@ -37,6 +38,7 @@ const defaults = (): Settings => ({
   colors: DEFAULT_COLORS,
   autosave: true,
   loop: false,
+  muted: false,
   sides: DEFAULT_SIDES,
   panels: null,
   top: null,

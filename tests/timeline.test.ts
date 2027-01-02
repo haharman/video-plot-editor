@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { PlotSchema } from '../src/core/schema.ts';
-import { activeBars, duplicateBars, insertBars, moveBars, opacityAt, overlappingSubtitles, resizeBar, resizeBars, sameScene, settleLanes, tidyLanes, usualLength } from '../src/core/timeline.ts';
+import { activeBars, duplicateBars, insertBars, moveBars, opacityAt, overlappingSubtitles, resizeBar, resizeBars, sameScene, settleLanes, soundTime, tidyLanes, usualLength } from '../src/core/timeline.ts';
 import { bars, byId } from './helpers.ts';
 
 const abc = () => bars({ id: 'a', start: 0, duration: 2 }, { id: 'b', start: 2, duration: 2 }, { id: 'c', start: 4, duration: 2 });
@@ -211,4 +211,11 @@ test('switching versions lands on the same scene', () => {
   expect(sameScene(v3, v2, 6)).toBe(4);
   expect(sameScene(v3, v2, 8.5)).toBe(4.99);
   expect(sameScene(v3, v2, 10)).toBe(5);
+});
+
+test('the sound moves along with its scene, and runs on through what is new', () => {
+  const draft = bars({ id: 'a', start: 0, duration: 3 }, { id: 'new', start: 3, duration: 1 }, { id: 'b', start: 4, duration: 2 });
+  const video = bars({ id: 'a', start: 0, duration: 2 }, { id: 'b', start: 2, duration: 2 });
+  expect([1, 2.5, 3.5, 4.5, 7].map((time) => soundTime(draft, video, time))).toEqual([1, 2.5, 3.5, 2.5, 5]);
+  expect(soundTime(draft, [], 3.5)).toBe(3.5);
 });

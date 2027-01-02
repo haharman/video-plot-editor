@@ -71,10 +71,10 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
   const plot = viewing ?? draft;
   const videoPlot = viewing ?? filmed;
   const video = videoPlot && draft.renders.find((item) => item.version === videoPlot.version)?.video;
-  const showsOutput = output && !!video;
   const total = totalDuration(plot.bars);
   useEffect(() => player.setDuration(total), [player, total]);
   useEffect(() => void (player.loop = settings.loop), [player, settings.loop]);
+  useEffect(() => player.setMuted(settings.muted), [player, settings.muted]);
   useEffect(() => void (document.title = draft.title ? `${jsonName(draft.title)} - video-plot-editor` : 'video-plot-editor'), [draft.title]);
 
   async function view(version: number | null) {
@@ -148,6 +148,10 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
         });
         break;
       }
+      case 'm':
+      case 'M':
+        if (!e.repeat) act(() => onSettings({ muted: !settings.muted }));
+        break;
       case ',':
       case '.':
         act(() => player.seek(player.time + (e.key === ',' ? -1 : 1) / plot.fps));
@@ -195,7 +199,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
       {settings.theme === 'glass' && <Glass />}
       <Header settings={settings} onSettings={onSettings} onOpen={open} onView={(version) => void view(version)}
         onRestore={() => { if (viewing) void view(null).then(() => editor.rewind(viewing)); }} />
-      <Preview plot={plot} onClick={() => open('all')} output={showsOutput && videoPlot ? { video: editor.backend.mediaUrl(video), plot: videoPlot } : null}
+      <Preview plot={plot} onClick={() => open('all')} showsOutput={output} output={video && videoPlot ? { video: editor.backend.mediaUrl(video), plot: videoPlot } : null}
         clip={showsNotes && notedVideo ? { video: editor.backend.mediaUrl(notedVideo), range } : null} />
       {beside ? (
         <>
@@ -210,7 +214,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
           <Split name="timeline" label={words.splitTimeline} onReset={() => onSettings({ timeline: null })} size={timeline} onSize={(size) => onSettings({ timeline: Math.max(0, size) })} />
         </>
       )}
-      <Deck loop={settings.loop} onLoop={(loop) => onSettings({ loop })} onMark={setMark} onAdd={create} />
+      <Deck settings={settings} onSettings={onSettings} onMark={setMark} onAdd={create} />
       <Timeline plot={plot} mark={mark} onMark={setMark} onLanes={setLanes} onCreate={create} onSelectBar={() => open('bar')} />
       <Inspector width={room} sides={settings.sides} recent={recent} onOpen={open}
         onMove={(tab, side) => { onSettings({ sides: { ...settings.sides, [tab]: side } }); open(tab); }}
