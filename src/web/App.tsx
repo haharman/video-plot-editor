@@ -12,7 +12,7 @@ import { Header } from './Header.tsx';
 import { WORDS } from './i18n.ts';
 import { Inspector } from './Inspector.tsx';
 import { Notes, useNoted } from './Notes.tsx';
-import { leftWidth, PANEL_MIN, panesFor, TABS, type Tab } from './panels.ts';
+import { fitsTwo, leftWidth, PANEL_MIN, panesFor, TABS, type Tab } from './panels.ts';
 import { RATES, type Player } from './player.ts';
 import { Preview } from './Preview.tsx';
 import { colorVars, useSettings, type Settings } from './settings.ts';
@@ -60,7 +60,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
   /** The panels last opened, the newest first. */
   const [recent, setRecent] = useState<Tab[]>([...TABS]);
   const open = (tab: Tab) => setRecent((tabs) => [tab, ...tabs.filter((other) => other !== tab)]);
-  /** What the pointer is on in the release notes. */
+  /** The part of the video that was clicked in the release notes. */
   const [range, setRange] = useState<Range | null>(null);
   const noted = useNoted();
   const width = useSyncExternalStore(onResize, () => innerWidth);
@@ -78,6 +78,14 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
   useEffect(() => void (player.loop = settings.loop), [player, settings.loop]);
   useEffect(() => player.setMuted(settings.muted), [player, settings.muted]);
   useEffect(() => void (document.title = draft.title ? `${jsonName(draft.title)} - video-plot-editor` : 'video-plot-editor'), [draft.title]);
+
+  // The player and the part take turns: using one ends the other.
+  useEffect(() => {
+    if (!range) return;
+    player.pause();
+    const { time } = player;
+    return player.subscribe(() => { if (player.playing || player.time !== time) setRange(null); });
+  }, [player, range]);
 
   async function view(version: number | null) {
     const from = editor.shown.bars;
@@ -137,6 +145,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
         if (!e.repeat) act(() => editor.duplicate(selection, e.shiftKey));
         break;
       case 'Escape':
+        setRange(null);
         editor.select([]);
         break;
       case 'ArrowLeft':
@@ -175,10 +184,16 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
       if (e.target instanceof Element && e.target.closest('button') && !typing(document.activeElement)) e.preventDefault();
     };
     addEventListener('keydown', onKey);
+    // Marked text would otherwise stay marked, and be what Ctrl+C copies, while a bar is clicked.
+    const unmark = (e: PointerEvent) => {
+      if (getSelection()?.isCollapsed === false && !(e.target instanceof Element && e.target.closest('.notes-list, .question, input, textarea'))) getSelection()?.removeAllRanges();
+    };
     addEventListener('mousedown', keepFocus);
+    addEventListener('pointerdown', unmark);
     return () => {
       removeEventListener('keydown', onKey);
       removeEventListener('mousedown', keepFocus);
+      removeEventListener('pointerdown', unmark);
     };
   }, []);
 
@@ -223,7 +238,8 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
       <Timeline plot={plot} mark={mark} onMark={setMark} onLanes={setLanes} onCreate={create} onSelectBar={() => open('bar')} />
       <Inspector width={room} sides={settings.sides} recent={recent} onOpen={open}
         onMove={(tab, side) => { onSettings({ sides: { ...settings.sides, [tab]: side } }); open(tab); }}
-        notes={<Notes arrived={arrived} onSeen={editor.seen} onPoint={setRange} onOpen={open} />}
+        notes={<Notes arrived={arrived} onSeen={editor.seen} playing={range !== null} onPlay={setRange} onOpen={open}
+          opensBeside={(tab) => fitsTwo(room) && settings.sides[tab] !== settings.sides.notes} />}
         border={<Split name="panels" label={words.splitPanels} onReset={() => onSettings({ panels: null })}
           size={first} onSize={(size) => onSettings({ panels: clamp(size, PANEL_MIN, room - PANEL_MIN) / room })} />} />
     </div>

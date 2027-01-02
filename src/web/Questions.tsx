@@ -1,6 +1,7 @@
 import type { Plot, Question } from '../core/schema.ts';
 import { barLabel, useApp } from './context.ts';
 import { Icon } from './icons.tsx';
+import { Press } from './Press.tsx';
 import { TextField } from './TextField.tsx';
 
 /** What the AI was unsure about. It went on with the marked answer; another one is for the next version. */
@@ -25,20 +26,20 @@ function Card({ plot, question, disabled }: { plot: Plot; question: Question; di
 
   return (
     <div className={`question ${answer === undefined ? '' : 'answered'} ${disabled ? 'off' : ''}`}>
-      <button className={`about ${bar?.type ?? ''}`} disabled={at === undefined}
-        onClick={() => {
+      <Press className={`about ${bar?.type ?? ''}`} disabled={at === undefined}
+        onPress={() => {
           if (bar) editor.select([bar.id]);
           if (at !== undefined) player.seek(at);
         }}>
         {bar ? <><Icon name={bar.type} size={13} />{barLabel(bar, words)}</> : at === undefined ? words.tabAll : `${at.toFixed(2)} s`}
-      </button>
+      </Press>
       <p>{question.text}</p>
       <div className="options">
         {options.map((option) => (
-          <button key={option} aria-pressed={option === answer} disabled={disabled} title={option === question.assumed ? words.assumedHint : undefined}
-            onClick={() => set(option === answer ? undefined : option)}>
+          <Press key={option} className="option" aria-pressed={option === answer} disabled={disabled} title={option === question.assumed ? words.assumedHint : undefined}
+            onPress={() => set(option === answer ? undefined : option)}>
             {option}{option === question.assumed && <small>{words.assumed}</small>}
-          </button>
+          </Press>
         ))}
       </div>
       <TextField className="field" disabled={disabled} placeholder={words.otherAnswer} aria-label={words.otherAnswer} value={other} onText={(text) => set(text || undefined, `q:${question.id}`)} />

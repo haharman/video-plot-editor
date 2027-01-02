@@ -81,7 +81,7 @@ header { position: relative; z-index: 15; display: grid; grid-template-columns: 
 .rate { min-width: 40px; padding: 2px 8px; text-align: center; background: #000; box-shadow: inset 0 0 0 1px var(--line); border-radius: 3px; cursor: ew-resize; touch-action: none; }
 .rate:hover { box-shadow: inset 0 0 0 1px var(--edge-strong); }
 .adds { display: flex; }
-.stretch { min-width: 28px; justify-self: end; }
+.stretch { min-width: 28px; justify-self: end; color: var(--dim); }
 .tool.add { touch-action: none; display: flex; align-items: center; gap: 4px; padding: 0 5px; }
 /* One sign: the plus in the colour of what it adds, close to it. */
 .add .kind { display: flex; align-items: center; gap: 1px; }
@@ -290,16 +290,17 @@ h3 { font-size: 12px; font-weight: 600; padding-top: 4px; }
 /* Questions from the AI */
 .count { display: inline-grid; place-items: center; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: 10px; font-weight: 700; line-height: 1; }
 .tabs .count { margin-left: 5px; }
+.question, .notes-list { user-select: text; }
 .question { display: flex; flex-direction: column; gap: 5px; padding: 6px 0 9px; border-bottom: 1px solid var(--line); }
 .question:last-child { border: 0; }
 .question.answered > p { color: var(--muted); }
 .about { display: flex; align-items: center; gap: 4px; align-self: start; max-width: 100%; color: var(--tint, var(--muted)); font-size: 11px; }
-.about:disabled { opacity: 1; }
-.about:hover:enabled { text-decoration: underline; }
+[role=button][aria-disabled=false] { cursor: pointer; }
+.about[aria-disabled=false]:hover { text-decoration: underline; }
 .options { display: flex; flex-wrap: wrap; gap: 5px; }
-.options button { padding: 3px 9px; border-radius: 3px; background: var(--raise); text-align: left; }
-.options button:hover:enabled { background: var(--hover); }
-.options [aria-pressed=true], .options [aria-pressed=true]:hover:enabled { background: var(--accent); color: var(--on-accent); }
+.option { padding: 3px 9px; border-radius: 3px; background: var(--raise); text-align: left; }
+.option[aria-disabled=false]:hover { background: var(--hover); }
+.option[aria-pressed=true], .option[aria-pressed=true]:hover { background: var(--accent); color: var(--on-accent); }
 .options small { margin-left: 6px; font-size: 11px; opacity: .7; }
 
 /* What the AI will be told */
@@ -423,14 +424,18 @@ h3 { font-size: 12px; font-weight: 600; padding-top: 4px; }
 .notes-head p { min-width: 0; margin-left: 6px; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .notes-list h3 { padding: 10px 0 3px; }
 .notes-list h3 small { margin-left: 8px; font-size: 11px; font-weight: 400; color: var(--muted); }
-.note-row { display: flex; gap: 7px; width: 100%; padding: 5px 4px; border-top: 1px solid var(--line); text-align: left; cursor: default; }
-button.note-row { cursor: pointer; }
-.note-row:hover { background: var(--line); }
-.note-row > div { min-width: 0; overflow-wrap: anywhere; }
+.note-row { display: flex; gap: 7px; width: 100%; padding: 5px 4px; border-top: 1px solid var(--line); text-align: left; }
+.note-row:is(.on, [aria-disabled=false]:hover) { background: var(--line); }
+.note-row.on { box-shadow: inset 2px 0 var(--accent); }
+.said { min-width: 0; overflow-wrap: anywhere; }
 .note-row .ic { margin-top: 2px; color: var(--tint, var(--accent)); }
 .note-row small { display: block; font-size: 11px; color: var(--muted); }
 .note-row.blocked .ic, .note-row.blocked small:first-of-type { color: #ffb4a6; }
 .note-row .of-name { color: var(--tint, var(--text)); }
+/* The sign is small, so what can be hit reaches further. */
+.opener:has(> .ic) { align-self: start; margin: -5px -4px; padding: 5px 4px; }
+.opener:hover .of-name { text-decoration: underline; }
+.opener:hover > .ic { filter: brightness(1.3); }
 /* Of a version that has just arrived, each row follows the one above. */
 .arrived > * { animation: follow .3s backwards cubic-bezier(.2, 1.2, .4, 1); animation-delay: calc(min(sibling-index(), 12) * .035s); }
 @keyframes follow { from { transform: translateY(10px); opacity: 0; } }

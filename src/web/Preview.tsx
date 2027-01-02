@@ -34,24 +34,17 @@ function Clip({ video, range }: { video: string; range: Range | null }) {
   const element = useRef<HTMLVideoElement>(null);
   /** Hidden until the first picture of the part is there. */
   const [ready, setReady] = useState(false);
-  const playing = usePlayer((p) => p.playing);
   const muted = usePlayer((p) => p.muted);
   const on = range !== null;
   useEffect(() => { if (element.current) element.current.muted = muted; }, [muted]);
 
-  useEffect(() => {
-    if (!on || !player.playing) return;
-    player.pause();
-    return () => { if (!player.playing) player.play(); };
-  }, [on, player]);
-
   // From one part to the next, the old picture stays until the new one is there.
-  useEffect(() => { if (!on || playing) setReady(false); }, [on, playing]);
+  useEffect(() => { if (!on) setReady(false); }, [on]);
 
   const from = range?.from, to = range?.to;
   useEffect(() => {
     const clip = element.current;
-    if (!clip || from === undefined || to === undefined || playing) return;
+    if (!clip || from === undefined || to === undefined) return;
     let frame = 0;
     const start = () => {
       clip.currentTime = from;
@@ -77,7 +70,7 @@ function Clip({ video, range }: { video: string; range: Range | null }) {
       clip.removeEventListener('seeked', show);
       clip.pause();
     };
-  }, [from, to, playing, player]);
+  }, [from, to, player]);
 
   return <video ref={element} className={ready && on ? 'clip on' : 'clip'} src={video} preload="auto" playsInline />;
 }
