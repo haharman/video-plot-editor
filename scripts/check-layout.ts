@@ -23,6 +23,9 @@ const BROWSERS = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium',
 ];
 
+/** The strip above the timeline drops what does not fit, so it is looked at in many widths, with the short timeline where there is one. */
+const STRIP = { from: 160, to: 1200, step: 20, height: 700 };
+
 /** What is being looked at, for the case that the browser does not survive it. */
 let where = 'before anything was opened';
 
@@ -32,6 +35,22 @@ const BARE = ['--no-first-run', '--no-default-browser-check', '--disable-extensi
 const ATTEMPTS = 3;
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/** Runs in the page. What is in the strip above the timeline has to be there as a whole, or not at all. */
+function findStripFaults(): string[] {
+  const faults: string[] = [];
+  const strip = document.querySelector('.deck')!.getBoundingClientRect();
+  let end = strip.left;
+  for (const part of document.querySelectorAll('.deck :is(button, .clock, .rate)')) {
+    const box = part.getBoundingClientRect();
+    if (!box.width) continue;
+    const name = part.getAttribute('aria-label') ?? part.className;
+    if (box.left < end - 0.5) faults.push(`"${name}" lies on what is left of it`);
+    if (box.right > strip.right + 0.5 || part.scrollWidth > part.clientWidth) faults.push(`"${name}" is cut off`);
+    end = box.right;
+  }
+  return faults;
+}
 
 /** Runs in the page. Leaves out the timeline and the preview, where things are meant to lie on each other. */
 function findFaults(): string[] {
@@ -61,6 +80,7 @@ function findFaults(): string[] {
     const high = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
     if (wide > 2 && high > 4) faults.push(`"${a.text}" lies on "${b.text}"`);
   }));
+  faults.push(...findStripFaults());
   if (document.documentElement.scrollWidth > innerWidth) faults.push('the page scrolls sideways');
   return faults;
 }
@@ -174,24 +194,46 @@ for (const store of projects(root)) {
     await run(`localStorage.setItem('video-plot-editor', JSON.stringify({ theme: '${theme}', lang: '${lang}' }))`);
     // Leaving the page would save the settings it has.
     await open();
-    for (const [width, height] of SIZES) {
+    let size = '';
+    const resize = async (width: number, height: number) => {
       await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
       await settle();
-      const look = async (what: string) => {
-        await settle();
-        looks++;
-        where = `${store.dir.slice(root.length + 1)} ${theme} ${lang} ${width}x${height} ${what}`;
-        for (const fault of await run(`(${findFaults})()`)) faults.set(fault, [...(faults.get(fault) ?? []), where]);
-      };
-      const tabs: number = await run(`document.querySelectorAll('.tabs button').length`);
-      for (const selected of ['nothing', 'everything']) {
-        if (selected === 'everything') await run(`dispatchEvent(new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', ctrlKey: true, bubbles: true }))`);
+      size = `${width}x${height}`;
+    };
+    const look = async (what: string, check = findFaults) => {
+      await settle();
+      looks++;
+      where = `${store.dir.slice(root.length + 1)} ${theme} ${lang} ${size} ${what}`;
+      for (const fault of await run(`(() => { ${findStripFaults} return (${check})(); })()`)) faults.set(fault, [...(faults.get(fault) ?? []), where]);
+    };
+    const key = (init: string) => run(`dispatchEvent(new KeyboardEvent('keydown', { ${init}, bubbles: true }))`);
+    /** Makes the timeline short, or wide again. False where there is no choice. */
+    const stretch = (): Promise<boolean> => run(`(() => { const button = document.querySelector('.stretch'); button?.click(); return button !== null; })()`);
+    for (const [width, height] of SIZES) {
+      await resize(width, height);
+      const lookAtTabs = async (what: string) => {
+        const tabs: number = await run(`document.querySelectorAll('.tabs button').length`);
         for (let tab = 0; tab < tabs; tab++) {
           const name = await run(`(() => { const tab = document.querySelectorAll('.tabs button')[${tab}]; tab.click(); return tab.textContent; })()`);
-          await look(`${name}, ${selected} selected`);
+          await look(`${name}, ${what}`);
         }
+      };
+      await lookAtTabs('nothing selected');
+      await key(`key: 'a', code: 'KeyA', ctrlKey: true`);
+      await lookAtTabs('everything selected');
+      if (await stretch()) {
+        await settle();
+        await lookAtTabs('everything selected, short timeline');
+        await stretch();
       }
-      await run(`dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+      await key(`key: 'Escape'`);
+    }
+    if (theme !== THEMES[0]) continue;
+    await resize(STRIP.to, STRIP.height);
+    if (!(await stretch())) throw new Error('The timeline cannot be made short.');
+    for (let width = STRIP.to; width >= STRIP.from; width -= STRIP.step) {
+      await resize(width, STRIP.height);
+      await look('strip', findStripFaults);
     }
   }
   server.closeAllConnections();

@@ -183,8 +183,10 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
   if (!ready) return <p className="loading">{error}</p>;
   const ratio = plot.width / plot.height;
   const header = headerHeight(width);
-  const { beside, preview, timeline } = arrange({ width, height, header, ratio, lanes }, settings, arranged.current);
+  const { beside, short, preview, timeline } = arrange({ width, height, header, ratio, lanes }, settings, arranged.current);
   arranged.current = beside;
+  /** Each form of the timeline keeps its own borders. */
+  const drag = (change: Partial<Settings['short']>) => onSettings(short ? { short: { ...settings.short, ...change } } : change);
   const room = beside ? width - preview.width : width;
   const showsNotes = panesFor(room, settings.sides, recent).some((pane) => pane.open === 'notes');
   const notedVideo = noted && draft.renders.find((item) => item.version === noted.version)?.video;
@@ -195,7 +197,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
   } as React.CSSProperties;
 
   return (
-    <div className={`app ${beside ? 'beside' : 'stacked'}`} style={style}>
+    <div className={`app ${beside ? 'beside' : 'stacked'} ${short ? 'short' : ''}`} style={style}>
       {settings.theme === 'glass' && <Glass />}
       <Header settings={settings} onSettings={onSettings} onOpen={open} onView={(version) => void view(version)}
         onRestore={() => { if (viewing) void view(null).then(() => editor.rewind(viewing)); }} />
@@ -203,10 +205,10 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
         clip={showsNotes && notedVideo ? { video: editor.backend.mediaUrl(notedVideo), range } : null} />
       {beside ? (
         <>
-          <Split name="top" label={words.splitRow} onReset={() => onSettings({ top: null })}
-            size={preview.height} onSize={(top) => onSettings({ top: clamp(top / (height - header), 0.1, 0.9) })} />
-          <Split name="left" label={words.splitColumn} onReset={() => onSettings({ left: null })}
-            size={preview.width} onSize={(left) => onSettings({ left: clamp(left / width, 0.2, 0.8) })} />
+          <Split name="top" label={words.splitRow} onReset={() => drag({ top: null })}
+            size={preview.height} onSize={(top) => drag({ top: clamp(top / (height - header), 0.1, 0.9) })} />
+          <Split name="left" label={words.splitColumn} onReset={() => drag({ left: null })}
+            size={preview.width} onSize={(left) => drag({ left: clamp(left / width, 0.2, 0.8) })} />
         </>
       ) : (
         <>
@@ -214,7 +216,7 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
           <Split name="timeline" label={words.splitTimeline} onReset={() => onSettings({ timeline: null })} size={timeline} onSize={(size) => onSettings({ timeline: Math.max(0, size) })} />
         </>
       )}
-      <Deck settings={settings} onSettings={onSettings} onMark={setMark} onAdd={create} />
+      <Deck settings={settings} short={short} onSettings={onSettings} onMark={setMark} onAdd={create} />
       <Timeline plot={plot} mark={mark} onMark={setMark} onLanes={setLanes} onCreate={create} onSelectBar={() => open('bar')} />
       <Inspector width={room} sides={settings.sides} recent={recent} onOpen={open}
         onMove={(tab, side) => { onSettings({ sides: { ...settings.sides, [tab]: side } }); open(tab); }}

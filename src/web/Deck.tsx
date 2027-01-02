@@ -8,11 +8,13 @@ import { TYPES } from './Timeline.tsx';
 
 interface Props extends Pick<ComponentProps<typeof AddButton>, 'onAdd' | 'onMark'> {
   settings: Settings;
+  /** As in core/layout.ts: null where the width of the timeline cannot be chosen. */
+  short: boolean | null;
   onSettings: (change: Partial<Settings>) => void;
 }
 
-/** The strip between the preview and the timeline: playback on the left, new bars on the right. */
-export function Deck({ settings: { loop, muted }, onSettings, onAdd, onMark }: Props) {
+/** The strip between the preview and the timeline: playback on the left, new bars in the middle, the width of the timeline on the right. */
+export function Deck({ settings: { loop, muted }, short, onSettings, onAdd, onMark }: Props) {
   const { player, words } = useApp();
   const { viewing, draft } = useEditorState();
   const playing = usePlayer((p) => p.playing);
@@ -22,14 +24,15 @@ export function Deck({ settings: { loop, muted }, onSettings, onAdd, onMark }: P
   const offLength = isOffLength(draft, total);
   const label = playing ? words.pause : words.play;
   const sound = muted ? words.unmute : words.mute;
+  const stretch = short ? words.widen : words.shorten;
   return (
     <div className="deck">
       <div className="transport">
         <button className="tool" aria-label={label} title={label} onClick={player.toggle}><Icon name={playing ? 'pause' : 'play'} size={15} /></button>
         {/* As wide as the longest time, so that nothing beside it moves during playback. */}
         <div className="clock"><b style={{ minWidth: `${duration.length}ch` }}>{time}</b><span className={offLength ? 'off-length' : ''} title={offLength ? words.offLength(draft.minLength, draft.maxLength) : undefined}>/ {duration}</span></div>
-        <button className="tool" aria-label={sound} title={sound} onClick={() => onSettings({ muted: !muted })}><Icon name={muted ? 'muted' : 'sound'} size={15} /></button>
-        <button className="tool" aria-label={words.loop} title={words.loop} aria-pressed={loop} onClick={() => onSettings({ loop: !loop })}><Icon name="loop" size={14} /></button>
+        <button className={`tool sound ${muted ? 'off' : ''}`} aria-label={sound} title={sound} onClick={() => onSettings({ muted: !muted })}><Icon name={muted ? 'muted' : 'sound'} size={15} /></button>
+        <button className="tool loop" aria-label={words.loop} title={words.loop} aria-pressed={loop} onClick={() => onSettings({ loop: !loop })}><Icon name={loop ? 'loop' : 'loopOff'} size={14} /></button>
         <Rate />
       </div>
       <div className="adds">
@@ -39,6 +42,7 @@ export function Deck({ settings: { loop, muted }, onSettings, onAdd, onMark }: P
           </AddButton>
         ))}
       </div>
+      {short !== null && <button className="tool stretch" aria-label={stretch} title={stretch} onClick={() => onSettings({ wide: short })}><Icon name="width" size={15} /></button>}
     </div>
   );
 }

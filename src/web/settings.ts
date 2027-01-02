@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Chosen } from '../core/layout.ts';
+import { NOTHING, type Chosen } from '../core/layout.ts';
 import type { BarType } from '../core/schema.ts';
 import { DEFAULT_SIDES, type Sides } from './panels.ts';
 
@@ -41,10 +41,7 @@ const defaults = (): Settings => ({
   muted: false,
   sides: DEFAULT_SIDES,
   panels: null,
-  top: null,
-  left: null,
-  preview: null,
-  timeline: null,
+  ...NOTHING,
 });
 
 /** Middle tones, which leave room for the lighter and the darker shade. */
