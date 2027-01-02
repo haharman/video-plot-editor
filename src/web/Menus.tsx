@@ -45,8 +45,8 @@ interface Props {
 
 /** A Windows-style menu bar: click or Alt+letter opens a menu, then the pointer or the arrow keys move along. */
 export function Menus({ settings, onSettings, onOpen }: Props) {
-  const { editor, words } = useApp();
-  const { base, viewing, canUndo, canRedo } = useEditorState();
+  const { editor, player, words } = useApp();
+  const { base, viewing, selection, copied, canUndo, canRedo } = useEditorState();
   const [open, setOpen] = useState<Name | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [ring, setRing] = useState(false);
@@ -201,6 +201,13 @@ export function Menus({ settings, onSettings, onOpen }: Props) {
       <>
         {item(words.undo, editor.undo, { off: !canUndo || viewing !== null, keys: 'Ctrl+Z' })}
         {item(words.redo, editor.redo, { off: !canRedo || viewing !== null, keys: 'Ctrl+Y' })}
+        <hr />
+        {item(words.barMenu.duplicate, () => editor.duplicate(selection), { off: !selection.length || viewing !== null, keys: 'D' })}
+        {item(words.barMenu.push, () => editor.duplicate(selection, true), { off: !selection.length || viewing !== null, keys: 'Shift+D' })}
+        {item(words.barMenu.copy, () => editor.copy(selection), { off: !selection.length, keys: 'Ctrl+C' })}
+        {item(words.barMenu.cut, () => editor.cut(selection), { off: !selection.length || viewing !== null, keys: 'Ctrl+X' })}
+        {item(words.barMenu.paste, () => editor.paste(player.time), { off: !copied.length || viewing !== null, keys: 'Ctrl+V' })}
+        {item(words.remove, () => editor.removeBars(selection), { off: !selection.length || viewing !== null, keys: 'Backspace' })}
         <hr />
         {item(words.selectAll, () => editor.select(editor.shown.bars.map((bar) => bar.id)), { keys: 'Ctrl+A' })}
         {item(words.tidy, () => editor.edit((plot) => { const bars = tidyLanes(plot.bars, POINT_SPAN); return bars === plot.bars ? plot : { ...plot, bars }; }), { off: viewing !== null })}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { PlotSchema } from '../src/core/schema.ts';
-import { activeBars, moveBars, opacityAt, overlappingSubtitles, resizeBar, resizeBars, sameScene, settleLanes, tidyLanes, usualLength } from '../src/core/timeline.ts';
+import { activeBars, duplicateBars, insertBars, moveBars, opacityAt, overlappingSubtitles, resizeBar, resizeBars, sameScene, settleLanes, tidyLanes, usualLength } from '../src/core/timeline.ts';
 import { bars, byId } from './helpers.ts';
 
 const abc = () => bars({ id: 'a', start: 0, duration: 2 }, { id: 'b', start: 2, duration: 2 }, { id: 'c', start: 4, duration: 2 });
@@ -181,6 +181,28 @@ test('a new bar is as long as the others of its kind usually are', () => {
   expect(of('subtitle', 3, 3.5, 4, 20, 0.5, 0)).toBe(3.5);
   expect(of('subtitle', 2, 2, 20)).toBe(2);
   expect(of('instruction', 5, 5)).toBe(0);
+});
+
+describe('copies', () => {
+  const copy = (list: ReturnType<typeof bars>, ...ids: string[]) => list.filter((bar) => ids.includes(bar.id)).map((bar) => ({ ...bar, id: `${bar.id}2` }));
+  const placed = (list: ReturnType<typeof bars>) => Object.fromEntries(list.map((bar) => [bar.id, [bar.start, bar.lane]]));
+
+  test('go right after the bar, on a lane below when something is there', () => {
+    expect(placed(duplicateBars(abc(), ['a'], copy(abc(), 'a')))).toEqual({ a: [0, 0], b: [2, 0], c: [4, 0], a2: [2, 1] });
+  });
+  test('push what follows, and leave what is already running', () => {
+    const list = [...abc(), ...bars({ id: 'music', start: 1, duration: 9, lane: 1 }, { id: 'kept', start: 4, duration: 1, lane: 2, locked: true })];
+    expect(placed(duplicateBars(list, ['a', 'b'], copy(list, 'a', 'b'), true))).toEqual({
+      a: [0, 0], b: [2, 0], a2: [4, 0], b2: [6, 0], c: [8, 0], music: [1, 1], kept: [8, 2],
+    });
+  });
+  test('of a point stay clear of it', () => {
+    const list = bars({ id: 'p', type: 'instruction', start: 1, duration: 0 }, { id: 'q', start: 1, duration: 1, lane: 1 });
+    expect(placed(duplicateBars(list, ['p'], copy(list, 'p')))).toEqual({ p: [1, 0], q: [1, 1], p2: [1.3, 0] });
+  });
+  test('keep their distances where they are pasted', () => {
+    expect(placed(insertBars(abc(), copy(abc(), 'b', 'c'), 7.5))).toEqual({ a: [0, 0], b: [2, 0], c: [4, 0], b2: [7.5, 0], c2: [9.5, 0] });
+  });
 });
 
 test('switching versions lands on the same scene', () => {

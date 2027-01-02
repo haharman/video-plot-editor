@@ -125,6 +125,27 @@ test('locked bars and past versions cannot be edited', async () => {
   expect(byId(editor.state.draft.bars, 'a').text).toBe('A');
 });
 
+test('copies are new, unlocked bars, and locked ones are not cut', async () => {
+  const { editor } = await started();
+  const ask = { id: 'i_1', text: 'brighter' };
+  const done = { id: 'i_0', kind: 'instruction' as const, text: 'x', response: 'y', version: 1 };
+  editor.editBars(['a'], (bar) => ({ ...bar, instructions: [ask], history: [done] }));
+  editor.setLocked(['a'], true);
+  editor.duplicate(['a']);
+  const [id] = editor.state.selection;
+  expect(byId(editor.state.draft.bars, id!)).toMatchObject({ text: 'A', start: 2, locked: false, history: [], instructions: [{ text: 'brighter' }] });
+  expect(byId(editor.state.draft.bars, id!).instructions[0]!.id).not.toBe('i_1');
+  editor.undo();
+  editor.cut(['a', 'b']);
+  expect(editor.state.draft.bars.map((bar) => bar.id)).toEqual(['a']);
+  editor.paste(4);
+  editor.paste(6);
+  expect(editor.state.draft.bars.map((bar) => [bar.text, bar.start])).toEqual([['A', 0], ['B', 4], ['B', 6]]);
+  await editor.view(1);
+  editor.paste(8);
+  expect(editor.state.draft.bars).toHaveLength(3);
+});
+
 test('a handed-over version can be looked at, until it is delivered or taken back', async () => {
   const remote = (version: number, pending: number | null, renders: number[], revision: string): RemoteState => ({
     plot: plot({ version, renders: renders.map((n) => ({ version: n, video: `renders/v${n}.mp4` })) }), revision, pending,

@@ -12,6 +12,13 @@ interface Props {
   children: (close: () => void) => ReactNode;
 }
 
+/** Moves the focus to the next entry of a menu, round and round. */
+export function stepFocus(menu: HTMLElement | null, key: string): void {
+  const rows = [...(menu?.querySelectorAll<HTMLButtonElement>('.row:not(:disabled)') ?? [])];
+  const at = rows.indexOf(document.activeElement as HTMLButtonElement);
+  rows[key === 'ArrowDown' ? (at + 1) % rows.length : (at <= 0 ? rows.length : at) - 1]?.focus();
+}
+
 /** A button that unfolds a few choices. The first takes the focus, so that Enter picks it and arrows move on. */
 export function Dropdown({ className, button, label, title, disabled, face, children }: Props) {
   const [open, setOpen] = useState(false);
@@ -20,8 +27,7 @@ export function Dropdown({ className, button, label, title, disabled, face, chil
 
   useEffect(() => {
     if (!open) return;
-    const rows = () => [...(root.current?.querySelectorAll<HTMLButtonElement>('.row') ?? [])];
-    rows()[0]?.focus();
+    root.current?.querySelector<HTMLButtonElement>('.row')?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (!['Escape', 'ArrowUp', 'ArrowDown', 'Backspace', 'Delete'].includes(e.key)) return;
       e.preventDefault();
@@ -30,10 +36,7 @@ export function Dropdown({ className, button, label, title, disabled, face, chil
         setOpen(false);
         root.current?.querySelector('button')?.focus();
       }
-      if (!e.key.startsWith('Arrow')) return;
-      const list = rows();
-      const at = list.indexOf(document.activeElement as HTMLButtonElement);
-      list[e.key === 'ArrowDown' ? (at + 1) % list.length : (at <= 0 ? list.length : at) - 1]?.focus();
+      if (e.key.startsWith('Arrow')) stepFocus(root.current, e.key);
     };
     const onPointer = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false);

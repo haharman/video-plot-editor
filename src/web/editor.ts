@@ -1,6 +1,6 @@
 import { importPlot, rebase } from '../core/merge.ts';
 import { newestVideo, newId, type Bar, type BarType, type Plot, type Quality } from '../core/schema.ts';
-import { POINT_SPAN, settleLanes, usualLength } from '../core/timeline.ts';
+import { duplicateBars, insertBars, POINT_SPAN, settleLanes, usualLength } from '../core/timeline.ts';
 import type { AiStatus } from '../core/status.ts';
 import { StaleSave, type Backend, type RemoteState } from './backend.ts';
 
@@ -19,6 +19,8 @@ export interface EditorState {
   /** The version that just arrived, until its release notes have been seen. */
   arrived: number | null;
   selection: string[];
+  /** Bars that were copied or cut, to be pasted. */
+  copied: Bar[];
   canUndo: boolean;
   canRedo: boolean;
   error: string | null;
@@ -38,7 +40,7 @@ const MERGE_WINDOW = 1000;
 export class Editor {
   state: EditorState = {
     ready: false, draft: EMPTY, pending: null, pendingPlot: null, base: null, filmed: null, viewing: null, arrived: null,
-    selection: [], canUndo: false, canRedo: false, error: null, unsaved: false, ai: { waiting: false, handed: null, read: null, command: '', dir: '' },
+    selection: [], copied: [], canUndo: false, canRedo: false, error: null, unsaved: false, ai: { waiting: false, handed: null, read: null, command: '', dir: '' },
   };
   readonly backend: Backend;
   private readonly listeners = new Set<() => void>();
@@ -127,6 +129,42 @@ export class Editor {
       return left.length === plot.bars.length ? plot : { ...plot, bars: settleLanes(left, []) };
     });
     this.select([]);
+  }
+
+  /** Puts copies of the bars right after them and selects those. With `push`, what follows makes room. */
+  duplicate(ids: string[], push = false): void {
+    this.add(this.state.draft.bars.filter((bar) => ids.includes(bar.id)), (bars, copies) => duplicateBars(bars, ids, copies, push));
+  }
+
+  /** Also takes bars out of a past version. */
+  copy(ids: string[]): void {
+    const copied = this.shown.bars.filter((bar) => ids.includes(bar.id));
+    if (copied.length) this.set({ copied });
+  }
+
+  cut(ids: string[]): void {
+    if (this.state.viewing) return;
+    const free = this.state.draft.bars.filter((bar) => ids.includes(bar.id) && !bar.locked).map((bar) => bar.id);
+    if (!free.length) return;
+    this.copy(free);
+    this.removeBars(free);
+  }
+
+  paste(at: number): void {
+    this.add(this.state.copied, (bars, copies) => insertBars(bars, copies, at));
+  }
+
+  /** Adds unlocked copies with nothing behind them, and selects them. Open instructions hold for a copy, too. */
+  private add(originals: Bar[], place: (bars: Bar[], copies: Bar[]) => Bar[]): void {
+    if (this.state.viewing || !originals.length) return;
+    const taken = this.state.draft.bars.map((bar) => bar.id);
+    const copies = originals.map((bar): Bar => {
+      const id = newId('b', taken);
+      taken.push(id);
+      return { ...bar, id, locked: false, instructions: bar.instructions.map((item) => ({ ...item, id: newId('i') })), history: [] };
+    });
+    this.edit((plot) => ({ ...plot, bars: place(plot.bars, copies) }));
+    this.select(copies.map((bar) => bar.id));
   }
 
   /** Replaces the draft's content, as one undoable edit. */

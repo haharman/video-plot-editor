@@ -4,6 +4,7 @@ import { roundTime, type Bar, type BarType, type Plot } from '../core/schema.ts'
 import { endOf, moveBars, overlappingSubtitles, POINT_SPAN, resizeBar, resizeBars, settleLanes, totalDuration, usualLength } from '../core/timeline.ts';
 import { fitLabel, FOOT, gridFor, LANE_GAP, laneCount, laneHeight, MIN_BAR_HEIGHT, RULER, scrollStep, snapDelta, snapTargets, zoomAt } from '../core/view.ts';
 import { AddButton } from './AddButton.tsx';
+import { BarMenu } from './BarMenu.tsx';
 import { barLabel, barText, useApp, useEditorState, usePlayer } from './context.ts';
 import { Icon } from './icons.tsx';
 
@@ -97,6 +98,8 @@ export function Timeline({ plot, mark, onMark, onLanes, onCreate, onSelectBar }:
   const [marquee, setMarquee] = useState<Marquee | null>(null);
   const live = useRef<Drag | null>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
+  /** The bar whose menu is open, and where. */
+  const [menu, setMenu] = useState<{ bar: Bar; x: number; y: number } | null>(null);
   /** The kind of bar the pointer is on in the menu of that spot. */
   const [aim, setAim] = useState<BarType>('video');
   const dismissed = useRef(false);
@@ -193,9 +196,9 @@ export function Timeline({ plot, mark, onMark, onLanes, onCreate, onSelectBar }:
   const labelsAll = thin * px >= 28;
   useEffect(() => () => clearTimeout(hold.current?.timer), []);
   useEffect(() => {
-    if (!spot) return;
+    if (!spot && !menu) return;
     const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key !== 'Escape' : e.target instanceof Element && e.target.closest('.add-menu')) return;
+      if (e instanceof KeyboardEvent ? e.key !== 'Escape' : e.target instanceof Element && e.target.closest('.add-menu, .bar-menu')) return;
       // A finger that slips on the trackpad must not end the marking.
       if (e.type === 'wheel' && player.openEnded) return;
       if (e.type === 'pointerdown') {
@@ -203,6 +206,7 @@ export function Timeline({ plot, mark, onMark, onLanes, onCreate, onSelectBar }:
         addEventListener('pointerup', () => setTimeout(() => (dismissed.current = false)), { once: true });
       }
       setSpot(null);
+      setMenu(null);
     };
     addEventListener('pointerdown', close, true);
     addEventListener('keydown', close);
@@ -212,7 +216,7 @@ export function Timeline({ plot, mark, onMark, onLanes, onCreate, onSelectBar }:
       removeEventListener('keydown', close);
       removeEventListener('wheel', close);
     };
-  }, [spot]);
+  }, [spot, menu]);
 
   const local = (e: React.PointerEvent | React.MouseEvent) => {
     const box = scroller.current!.getBoundingClientRect();
@@ -324,8 +328,10 @@ export function Timeline({ plot, mark, onMark, onLanes, onCreate, onSelectBar }:
     }, d.key);
   }
 
+  /** With Shift, the playhead catches on where bars start and end. */
   function seek(e: React.PointerEvent) {
-    player.seek(local(e).x / px);
+    const at = local(e).x / px;
+    player.seek(at + (e.shiftKey ? snapDelta([at], 0, snapTargets(bars, new Set(), []), SNAP_PIXELS / px) : 0));
   }
 
   function endMarquee() {
@@ -361,7 +367,13 @@ export function Timeline({ plot, mark, onMark, onLanes, onCreate, onSelectBar }:
     ].filter(Boolean).join(' ');
   const handlers = (bar: Bar) => ({
     onPointerDown: (e: React.PointerEvent) => startDrag(e, bar),
-    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    onContextMenu: (e: React.MouseEvent) => {
+      e.preventDefault();
+      // A finger held on a bar ends up here as well, but that drags or unlocks.
+      if (live.current || hold.current) return;
+      if (!selection.includes(bar.id)) editor.select([bar.id]);
+      setMenu({ bar, x: e.clientX, y: e.clientY });
+    },
     onFocus: (e: React.FocusEvent) => { if (e.target.matches(':focus-visible') && !selection.includes(bar.id)) editor.select([bar.id]); },
   });
   const points = bars.filter((bar) => bar.duration === 0);
@@ -461,6 +473,7 @@ export function Timeline({ plot, mark, onMark, onLanes, onCreate, onSelectBar }:
           ))}
         </div>
       )}
+      {menu && <BarMenu key={menu.bar.id} {...menu} onClose={() => setMenu(null)} />}
     </section>
   );
 }

@@ -124,6 +124,11 @@ kbd { font: inherit; color: var(--muted); }
 /* The second level of a menu. Flyout.tsx finds the place for it. */
 .popover.flyout { position: fixed; z-index: 21; animation: fly .1s ease-out; }
 @keyframes fly { from { opacity: 0; transform: translateX(-4px); } }
+/* At the pointer. BarMenu.tsx keeps it inside the window. */
+.popover.bar-menu { position: fixed; z-index: 21; outline: none; }
+.bar-menu .row { justify-content: flex-start; align-items: center; gap: 9px; }
+.bar-menu .ic { color: var(--muted); }
+.bar-menu kbd { margin-left: auto; padding-left: 20px; }
 .branch > .row { align-items: center; }
 .branch > .row .ic { color: var(--muted); }
 .branch > .row[aria-expanded=true] { background: var(--raise); }

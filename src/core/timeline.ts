@@ -71,6 +71,26 @@ export function moveBars(bars: Bar[], ids: Iterable<string>, delta: number, ripp
   return bars.map((bar) => (picked.has(bar.id) ? { ...bar, start: roundTime(bar.start + allowed) } : bar));
 }
 
+/** Adds `added`, which keep their distances, so that the first of them starts at `at`. */
+export function insertBars(bars: Bar[], added: Bar[], at: number): Bar[] {
+  const from = Math.min(...added.map((bar) => bar.start));
+  const placed = added.map((bar) => ({ ...bar, start: roundTime(bar.start + at - from) }));
+  return settleLanes([...bars, ...placed], placed.map((bar) => bar.id), POINT_SPAN);
+}
+
+/**
+ * Puts `copies` of the bars `ids` right after them. With `push`, whatever starts after those bars
+ * moves back to make room, locked or not, as it does when they are dragged with Shift.
+ */
+export function duplicateBars(bars: Bar[], ids: string[], copies: Bar[], push = false): Bar[] {
+  const group = bars.filter((bar) => ids.includes(bar.id));
+  if (!group.length) return bars;
+  const end = Math.max(...group.map(endOf));
+  const span = roundTime(end - Math.min(...group.map((bar) => bar.start))) || POINT_SPAN;
+  const others = push ? bars.map((bar) => (bar.start >= end && !ids.includes(bar.id) ? { ...bar, start: roundTime(bar.start + span) } : bar)) : bars;
+  return insertBars(others, copies, Math.min(...group.map((bar) => bar.start)) + span);
+}
+
 /** Moves one edge to time `t`. With `ripple`, dragging the end carries along everything after it. */
 export function resizeBar(bars: Bar[], id: string, edge: 'start' | 'end', t: number, ripple = false): Bar[] {
   const target = bars.find((bar) => bar.id === id);

@@ -107,6 +107,13 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
     if (control && e.key.toLowerCase() === 'z') return act(e.shiftKey ? editor.redo : editor.undo);
     if (control && e.key.toLowerCase() === 'y') return act(editor.redo);
     if (control && e.key.toLowerCase() === 'a') return act(() => editor.select(plot.bars.map((bar) => bar.id)));
+    // Text that is marked somewhere is what the browser copies.
+    if (control && !e.altKey && !e.shiftKey && getSelection()?.isCollapsed !== false) {
+      const key = e.key.toLowerCase();
+      if (key === 'c' && selection.length) return act(() => editor.copy(selection));
+      if (key === 'x' && selection.length) return act(() => editor.cut(selection));
+      if (key === 'v') return act(() => editor.paste(player.time));
+    }
     if (control || e.altKey) return;
     const onControl = e.target instanceof HTMLElement && e.target.closest('header, .deck, .input, .split, .add-menu') !== null;
     switch (e.key) {
@@ -121,6 +128,11 @@ function Workspace({ settings, onSettings }: { settings: Settings; onSettings: (
       case 'Delete':
       case 'Backspace':
         act(() => editor.removeBars(selection));
+        break;
+      case 'd':
+      case 'D':
+        // Held down, it would fill the timeline.
+        if (!e.repeat) act(() => editor.duplicate(selection, e.shiftKey));
         break;
       case 'Escape':
         editor.select([]);

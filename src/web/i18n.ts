@@ -5,7 +5,9 @@ const amount = (seconds: number) => String(Math.round(Math.abs(seconds) * 100) /
 export type Controls = [category: string, controls: [what: string, ...how: string[]][]][];
 
 const ja = {
-  untitled: '無題.json', fileName: 'ファイル名', menus: { file: 'ファイル', edit: '編集', view: '表示', help: 'ヘルプ' }, selectAll: 'すべて選択', tidy: 'タイムラインを整理', chooseVersion: '版を選ぶ', awaiting: { video: '動画待ち', plot: 'プロット待ち' },
+  untitled: '無題.json', fileName: 'ファイル名', menus: { file: 'ファイル', edit: '編集', view: '表示', help: 'ヘルプ' }, selectAll: 'すべて選択',
+  barMenu: { name: 'バーのメニュー', duplicate: '複製', push: '複製して後ろをずらす', copy: 'コピー', cut: '切り取り', paste: '貼り付け', lock: 'ロック', unlock: 'ロック解除' },
+  tidy: 'タイムラインを整理', chooseVersion: '版を選ぶ', awaiting: { video: '動画待ち', plot: 'プロット待ち' },
   quality: { plot: 'プロットの修正のみ', draft: '下書き', final: '本番' }, draftHint: '下書きとして渡すときの解像度。本番は上の幅と高さになります',
   send: 'AIに渡す', sendHint: '版を確定して、Claude Codeに貼るプロンプトをコピーします', aiWaiting: 'AI待機中', aiReady: '貼らなくても、渡すと始まります',
   unread: (v: number) => `V${v} 未読`, unreadHint: 'まだ差分が読まれていません', read: (v: number) => `V${v} 既読`, readHint: '差分が読まれました',
@@ -50,16 +52,18 @@ const ja = {
   barColors: '色', loop: 'プレビューをループ', howTo: '使い方', reportProblem: '問題を報告', repository: 'GitHubリポジトリ', appVersion: 'アプリのバージョン', otherColor: '他の色', language: '言語', theme: 'テーマ', hue: '色相を選ぶ', addHint: '長押しすると、離すまで再生した範囲に追加', save: '保存', autosave: '自動保存', unsaved: '未保存の変更があります', importJson: '読み込み…', exportJson: '書き出し',
   badFile: 'このJSONは読み込めません', dismiss: '閉じる', shortcuts: '操作',
   keys: [
-    ['再生', [['再生・停止', 'Space'], ['仮画面と動画を切り替え', 'Tab'], ['1コマ移動', ',', '.'], ['再生速度', '[', ']'], ['バーの始まりへ', 'ダブルクリック']]],
-    ['編集', [['保存', 'Ctrl', 'S'], ['元に戻す', 'Ctrl', 'Z'], ['やり直す', 'Ctrl', 'Y'], ['削除', 'Backspace'], ['ロックを解除', '長押し']]],
-    ['バー', [['複数選択', 'Ctrl', 'クリック'], ['0.1秒動かす', '←', '→'], ['後ろも一緒に動かす', 'Shift', 'ドラッグ'], ['吸着させない', 'Alt', 'ドラッグ'], ['伸縮', '端をドラッグ'], ['選択全体を伸縮', 'Ctrl', '端をドラッグ'], ['再生した範囲に追加', '追加ボタンを長押し']]],
+    ['再生', [['再生・停止', 'Space'], ['仮画面と動画を切り替え', 'Tab'], ['1コマ移動', ',', '.'], ['再生速度', '[', ']'], ['バーの始まりへ', 'ダブルクリック'], ['現在位置をバーの端に吸着', 'Shift', '目盛りをドラッグ']]],
+    ['編集', [['保存', 'Ctrl', 'S'], ['元に戻す', 'Ctrl', 'Z'], ['やり直す', 'Ctrl', 'Y'], ['複製', 'D'], ['複製して後ろをずらす', 'Shift', 'D'], ['コピー・切り取り・貼り付け', 'Ctrl', 'C', 'X', 'V'], ['削除', 'Backspace']]],
+    ['バー', [['メニュー', '右クリック'], ['ロックを解除', '長押し'], ['複数選択', 'Ctrl', 'クリック'], ['0.1秒動かす', '←', '→'], ['後ろも一緒に動かす', 'Shift', 'ドラッグ'], ['吸着させない', 'Alt', 'ドラッグ'], ['伸縮', '端をドラッグ'], ['選択全体を伸縮', 'Ctrl', '端をドラッグ'], ['再生した範囲に追加', '追加ボタンを長押し']]],
     ['表示', [['拡大・縮小', 'Ctrl', 'スクロール'], ['横に移動', 'Shift', 'スクロール'], ['パネルを左右に移動', '名前をドラッグ']]],
   ] as Controls,
 };
 export type Words = typeof ja;
 
 const en: Words = {
-  untitled: 'untitled.json', fileName: 'File name', menus: { file: 'File', edit: 'Edit', view: 'View', help: 'Help' }, selectAll: 'Select all', tidy: 'Tidy the timeline', chooseVersion: 'Choose a version', awaiting: { video: 'awaiting video', plot: 'awaiting plot' },
+  untitled: 'untitled.json', fileName: 'File name', menus: { file: 'File', edit: 'Edit', view: 'View', help: 'Help' }, selectAll: 'Select all',
+  barMenu: { name: 'Bar menu', duplicate: 'Duplicate', push: 'Duplicate and push', copy: 'Copy', cut: 'Cut', paste: 'Paste', lock: 'Lock', unlock: 'Unlock' },
+  tidy: 'Tidy the timeline', chooseVersion: 'Choose a version', awaiting: { video: 'awaiting video', plot: 'awaiting plot' },
   quality: { plot: 'Revise the plot only', draft: 'Draft', final: 'Final' }, draftHint: 'Size of a draft handed to the AI. The final one uses the width and height above',
   send: 'Hand to AI', sendHint: 'Fixes the version and copies the prompt for Claude Code', aiWaiting: 'AI waiting', aiReady: 'It starts when you hand over, without pasting',
   unread: (v) => `V${v} unread`, unreadHint: 'Its diff has not been read yet', read: (v) => `V${v} read`, readHint: 'Its diff has been read',
@@ -104,9 +108,9 @@ const en: Words = {
   barColors: 'Colours', loop: 'Loop the preview', howTo: 'How to use', reportProblem: 'Report a problem', repository: 'GitHub repository', appVersion: 'App version', otherColor: 'Other colour', language: 'Language', theme: 'Theme', hue: 'Choose the hue', addHint: 'Hold to play, and add what was played as a range', save: 'Save', autosave: 'Autosave', unsaved: 'There are unsaved changes', importJson: 'Import…', exportJson: 'Export',
   badFile: 'This JSON cannot be imported', dismiss: 'Dismiss', shortcuts: 'Controls',
   keys: [
-    ['Playback', [['Play or pause', 'Space'], ['Placeholder or video', 'Tab'], ['Step one frame', ',', '.'], ['Speed', '[', ']'], ['Start of a bar', 'double click']]],
-    ['Editing', [['Save', 'Ctrl', 'S'], ['Undo', 'Ctrl', 'Z'], ['Redo', 'Ctrl', 'Y'], ['Delete', 'Backspace'], ['Unlock', 'long press']]],
-    ['Bars', [['Select several', 'Ctrl', 'click'], ['Move by 0.1 s', '←', '→'], ['Move what follows too', 'Shift', 'drag'], ['Without snapping', 'Alt', 'drag'], ['Resize', 'drag an edge'], ['Scale the selection', 'Ctrl', 'drag an edge'], ['Add what is played', 'hold an add button']]],
+    ['Playback', [['Play or pause', 'Space'], ['Placeholder or video', 'Tab'], ['Step one frame', ',', '.'], ['Speed', '[', ']'], ['Start of a bar', 'double click'], ['Snap the playhead to bars', 'Shift', 'drag the ruler']]],
+    ['Editing', [['Save', 'Ctrl', 'S'], ['Undo', 'Ctrl', 'Z'], ['Redo', 'Ctrl', 'Y'], ['Duplicate', 'D'], ['Duplicate and push', 'Shift', 'D'], ['Copy, cut, paste', 'Ctrl', 'C', 'X', 'V'], ['Delete', 'Backspace']]],
+    ['Bars', [['Menu', 'right click'], ['Unlock', 'long press'], ['Select several', 'Ctrl', 'click'], ['Move by 0.1 s', '←', '→'], ['Move what follows too', 'Shift', 'drag'], ['Without snapping', 'Alt', 'drag'], ['Resize', 'drag an edge'], ['Scale the selection', 'Ctrl', 'drag an edge'], ['Add what is played', 'hold an add button']]],
     ['View', [['Zoom', 'Ctrl', 'scroll'], ['Move sideways', 'Shift', 'scroll'], ['Move a panel', 'drag its name']]],
   ],
 };
