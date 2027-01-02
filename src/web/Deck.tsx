@@ -11,7 +11,7 @@ interface Props extends Pick<ComponentProps<typeof AddButton>, 'onAdd' | 'onMark
   onSettings: (change: Partial<Settings>) => void;
 }
 
-/** The strip between the preview and the timeline: playback in the middle, new bars on the right. */
+/** The strip between the preview and the timeline: playback on the left, new bars on the right. */
 export function Deck({ settings: { loop, muted }, onSettings, onAdd, onMark }: Props) {
   const { player, words } = useApp();
   const { viewing, draft } = useEditorState();
@@ -25,12 +25,12 @@ export function Deck({ settings: { loop, muted }, onSettings, onAdd, onMark }: P
   return (
     <div className="deck">
       <div className="transport">
-        <button className="tool" aria-label={sound} title={sound} onClick={() => onSettings({ muted: !muted })}><Icon name={muted ? 'muted' : 'sound'} size={15} /></button>
-        <Rate />
-        <button className="tool" aria-label={words.loop} title={words.loop} aria-pressed={loop} onClick={() => onSettings({ loop: !loop })}><Icon name="loop" size={14} /></button>
         <button className="tool" aria-label={label} title={label} onClick={player.toggle}><Icon name={playing ? 'pause' : 'play'} size={15} /></button>
         {/* As wide as the longest time, so that nothing beside it moves during playback. */}
         <div className="clock"><b style={{ minWidth: `${duration.length}ch` }}>{time}</b><span className={offLength ? 'off-length' : ''} title={offLength ? words.offLength(draft.minLength, draft.maxLength) : undefined}>/ {duration}</span></div>
+        <button className="tool" aria-label={sound} title={sound} onClick={() => onSettings({ muted: !muted })}><Icon name={muted ? 'muted' : 'sound'} size={15} /></button>
+        <button className="tool" aria-label={words.loop} title={words.loop} aria-pressed={loop} onClick={() => onSettings({ loop: !loop })}><Icon name="loop" size={14} /></button>
+        <Rate />
       </div>
       <div className="adds">
         {TYPES.map((type) => (

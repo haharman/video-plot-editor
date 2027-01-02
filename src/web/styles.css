@@ -67,17 +67,17 @@ header { position: relative; z-index: 15; display: grid; grid-template-columns: 
 .seg .on { background: var(--raise); color: var(--text); }
 .tool { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 3px; color: var(--text); }
 .tool:hover:enabled { background: var(--raise); }
-.deck { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: 4px; height: 28px; flex: none; padding: 0 6px; background: var(--screen); border-top: 1px solid var(--line); white-space: nowrap; }
-.clock { display: flex; align-items: baseline; gap: 4px; padding-left: 4px; }
+.deck { display: flex; justify-content: space-between; align-items: center; gap: 4px; height: 28px; flex: none; padding: 0 6px; background: var(--screen); border-top: 1px solid var(--line); white-space: nowrap; }
+.clock { display: flex; align-items: baseline; gap: 4px; padding: 0 8px 0 2px; }
 .clock b { font-weight: 400; font-size: 13px; text-align: right; }
 .clock span { color: var(--muted); }
 .clock .off-length { color: #ffb4a6; }
-.transport { grid-column: 2; display: flex; align-items: center; gap: 4px; }
+.transport { display: flex; align-items: center; gap: 4px; }
 .transport .tool { min-width: 28px; }
 /* The dark well marks a number that can be changed. */
 .rate { min-width: 40px; padding: 2px 8px; text-align: center; background: #000; box-shadow: inset 0 0 0 1px var(--line); border-radius: 3px; cursor: ew-resize; touch-action: none; }
 .rate:hover { box-shadow: inset 0 0 0 1px var(--edge-strong); }
-.adds { grid-column: 3; display: flex; justify-content: flex-end; }
+.adds { display: flex; }
 .tool.add { touch-action: none; display: flex; align-items: center; gap: 4px; padding: 0 5px; }
 /* One sign: the plus in the colour of what it adds, close to it. */
 .add .kind { display: flex; align-items: center; gap: 1px; }
